@@ -212,7 +212,7 @@ const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; 
 let fdt = .016, fno = 0; const runs = new Map(), chase = (v, to, rate) => { v += (to - v) * (1 - Math.exp(-fdt * rate)); return Math.abs(to - v) < .0006 ? to : v; };
 const glide = (id, to, top) => {
   if (reduce || !gl) return 1; let o = runs.get(id); if (!o) runs.set(id, o = { k: 0, f: -1 }); if (o.f === fno) return o.k; o.f = fno; if (top > H * 1.02) return o.k = 0; if (o.k >= 1) return 1;
-  return o.k = Math.min(1, Math.max(o.k + (o.k > .3 ? fdt / 1.7 : 0), Math.min(to, o.k + fdt / .72)));
+  return o.k = Math.min(1, Math.max(o.k + (o.k > .3 ? fdt / 1.8 : 0), Math.min(to, o.k + fdt / .95)));
 };
 let room = 0; const born = performance.now();
 const come = (top, h) => { if (reduce || !gl) return 1; if (top + sy < H * .96) return clamp((performance.now() - born - 250) / 1700); return clamp((H - top) / Math.max(40, Math.min(H * .14 + Math.min(h, H * .26), H - top + room - 6))); };
@@ -227,7 +227,8 @@ const arrive = (e, b) => {
   seen.set(id, k); return k;
 };
 /* the life of a needle: it stands for most of the way in, then quickly shrinks into a fine dot, and the dots melt together. They never get thicker. */
-const life = k => ({ up: clamp(k / .16), dot: ez((k - .6) / .17), fuse: ez((k - .73) / .21) });
+/* needles stand, shrink to dots, and the dots run into each other: fine threads reach the neighbours, a mesh closes, and the gaps left in it fill up. The dots never get bigger */
+const life = k => ({ up: clamp(k / .16), dot: ez((k - .4) / .15), fuse: clamp((k - .54) / .4) });
 
 /* ---------- letters ---------- */
 const TXT = '#main :is(h1,h2,h3,h4,p,dt,dd,li,figcaption,.th-cap,.th-big,.th-info a,.cta a,.cta button,.reel-hd button,.th-pick b,.th-pick code,.beats b,.beats span,.beats code,.loop3 b,#clock,.sw button,.digits,.ft,.fc)';
@@ -237,7 +238,7 @@ const collect = () => {
   $$(TXT).forEach(e => { if (units.has(e) || e.closest('.vs,.pp,.sr,#fpan') || e.classList.contains('sr')) return; units.set(e, { e, k: -1, p: null, q: +e.dataset.q || 0 }); });
   $$(BOX).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, box: 1 }); });
   $$(PLAIN).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, plain: 1 }); });
-  units.forEach((u, e) => { if (!e.isConnected) { if (u.gpu) LB.free(u.gpu); units.delete(e); } });
+  units.forEach((u, e) => { if (!e.isConnected) { if (u.gpu) LB.free(u.gpu); if (u.net) TB.free(u.net); units.delete(e); } });
 };
 const lum = s => (s.match(/[\d.]+/g) || [238, 241, 242]).slice(0, 3).map(v => v / 255);
 /* draw the element's own glyphs, then set points along every stroke: x, y, half the stroke's width, and whether a needle stands there (one in three; it breaks into three dots) */
@@ -258,26 +259,35 @@ const textPts = e => {
   while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`]); } }
   let font = '', asc = 0; const pad = fs * .3;
   const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad, y + pad + asc); }), step, LITE ? 3000 : 5200);
-  for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p: p, step, w: b.width, h: b.height, col: lum(cs.color), from: null };
+  for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p: p, step, fs, w: b.width, h: b.height, col: lum(cs.color), from: null };
 };
-const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
+const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, nx, ny, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
 const shape = u => {
   const e = u.e, o = u.box ? boxPts(e) : textPts(e);
   if (e.dataset.from) { /* one number turns into the next */ const f = getComputedStyle(e), fs = parseFloat(f.fontSize); o.from = glyphs(o.w, o.h, g => { g.font = `${f.fontWeight} ${fs}px ${f.fontFamily}`; g.textAlign = 'center'; const m = g.measureText('H'); g.fillText(e.dataset.from, o.w / 2, (o.h + m.actualBoundingBoxAscent) / 2); }, o.step, 5200); }
-  if (LB && !o.from) { const n = o.p.length / 4, d = new Float32Array(o.p.length); for (let i = 0; i < n; i++) { const j = i * 4; d[j] = o.p[j]; d[j + 1] = o.p[j + 1]; d[j + 2] = o.p[j + 3]; d[j + 3] = hash(i + 1); } if (u.gpu) LB.free(u.gpu); u.gpu = n ? LB.load(d) : null; o.p = null; }
+  if (LB && !o.from) { const n = o.p.length / 4, d = new Float32Array(o.p.length); for (let i = 0; i < n; i++) { const j = i * 4; d[j] = o.p[j]; d[j + 1] = o.p[j + 1]; d[j + 2] = o.p[j + 3]; d[j + 3] = hash(i + 1); } if (u.gpu) LB.free(u.gpu); u.gpu = n ? LB.load(d) : null; if (u.net) TB.free(u.net); u.net = null; if (!o.box && n && o.step < o.fs * .062) { const t = thread(o.p, o.step); if (t.length) u.net = TB.load(t); } o.p = null; }
   return o;
 };
+const TB = brush([4, 1], ['O', 'K', 'C'], `float g=ez(K.x*2.-a1*.7);if(g>0.){vec2 A0=a0.xy+O.xy,v=a0.zw-a0.xy;float l=length(v);w=A0+v*g*.5;A=atan(v.y,v.x);N=l*g+O.z*1.2;e=O.z*.78/.62;c=C.rgb*(1.12*K.z);}`);
+const thread = (p, step) => { /* every dot and its neighbours to the right and below */
+  const n = p.length / 4, G = new Map(), out = [], q = step, key = (x, y) => Math.floor(x / q) + 512 + (Math.floor(y / q) + 512) * 8192; for (let i = 0; i < n; i++) { const k = key(p[i * 4], p[i * 4 + 1]), c = G.get(k); c ? c.push(i) : G.set(k, [i]); }
+  for (let i = 0; i < n; i++) { const x = p[i * 4], y = p[i * 4 + 1]; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const c = G.get(key(x + u * q, y + v * q)); if (c) for (const j of c) { if (j <= i) continue; const d = Math.hypot(p[j * 4] - x, p[j * 4 + 1] - y); if (d > .3 && d < step * 1.32) out.push(x, y, p[j * 4], p[j * 4 + 1], hash(i * 3 + j)); } } }
+  return new Float32Array(out);
+};
+/* boxes are uncovered through the same mesh: round gaps between the dots, closing */
+const web = (u, m, b) => { const on = m > 0 && m < 1 && u.p; if (!on) { if (u.web) { u.web = 0; u.e.style.webkitMask = u.e.style.mask = ''; } return; } u.web = 1; const x = b.width / u.p.nx, y = b.height / u.p.ny, r = Math.max(x, y) * .7 * (1 - ez(m)), s = `radial-gradient(circle at center,transparent ${Math.max(0, r - .5).toFixed(2)}px,#000 ${(r + .3).toFixed(2)}px) ${(x / 2).toFixed(2)}px ${(y / 2).toFixed(2)}px/${x.toFixed(3)}px ${y.toFixed(3)}px`; u.e.style.webkitMask = s; u.e.style.mask = s; };
 const LB = brush([4], ['O', 'K', 'C'], `float z=a0.w,g=ez(K.x*1.5-z*.5),a=a0.z>.5?g:K.y;if(a>=.02){w=a0.xy+O.xy;float d=distance(w,E.xy),n=d<170.?(1.-d/170.)*.8*sign(w.x-E.x):0.;A=-PI/2.+(sin(E.z*.8+w.x*.008)*.09+n)*(1.-K.y);N=a0.z>.5?O.w*g*(1.-K.y):0.;e=O.z/.62;c=C.rgb*(a*(.7+.3*K.y)*K.z);}`);
 let budget = 0;
 const letters = () => {
   const calm = performance.now() - moved$ > 140; const clk = performance.now(); budget = LITE ? 3 : 9; const hq = held();
   units.forEach(u => {
     const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (LITE && calm && !u.p && !u.plain && budget > 0 && b.top < H * 14 && performance.now() - clk < 3) { budget--; u.p = shape(u); } return; }
-    const k = u.q ? Math.min(arrive(u.e, b), clamp((hq - u.q) / .09 + (u.q < .1 ? 1 : 0))) : arrive(u.e, b), F = u.p && u.p.from, solid = F ? ez((k - .86) / .14) : life(k).fuse;
+    const k = u.q ? Math.min(arrive(u.e, b), clamp((hq - u.q) / .09 + (u.q < .1 ? 1 : 0))) : arrive(u.e, b), F = u.p && u.p.from, melt = life(k).fuse, solid = F ? ez((k - .86) / .14) : u.box ? (melt > 0 ? 1 : 0) : u.net ? ez((melt - .5) / .45) : ez((melt - .08) / .8);
+    if (u.box) web(u, melt, b);
     if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; const op = k >= 1 ? '' : String(Math.round(solid * 50) / 50); if (op !== u.op) { u.op = op; u.e.style.opacity = op; if (LITE) u.e.style.willChange = op === '' || op === '0' ? '' : 'opacity'; } }
     if (u.plain) return; if (k >= 1 || k <= 0) { if (k < 1 && !u.p && budget > 0) { budget--; u.p = shape(u); } return; }
     if (!u.p || Math.abs(u.p.w - b.width) > 2 || Math.abs(u.p.h - b.height) > 2) { if (budget <= 0 && !u.p) return; budget--; u.p = shape(u); }
-    if (!u.p.from) { const o = u.p, { up, dot } = life(k); if (u.gpu) LB.draw(u.gpu, { O: [b.left, b.top, clamp(o.step * .3, .55, 1.9), o.box ? o.step * .78 : o.step * 2.7], K: [up, dot, 1 - ez((k - .86) / .14), 0], C: [...o.col, 1] }); return; }
+    if (!u.p.from) { const o = u.p, { up, dot } = life(k), O = [b.left, b.top, clamp(o.step * .3, .55, 1.9), o.box ? o.step * .78 : o.step * 2.7], C = [...o.col, 1], out = o.box ? 1 - ez(melt / .5) : 1 - ez((k - .9) / .1); if (u.gpu && out > 0) LB.draw(u.gpu, { O, K: [up, dot, out, 0], C }); if (u.net && melt > 0) TB.draw(u.net, { O, K: [melt, 0, out, 0], C }); return; }
     const o = u.p, p = o.p, G = o.from, n = p.length / 4, { up, dot, fuse } = life(k), move = G ? ez((k - .36) / .4) : 1, fade = 1 - ez((k - .86) / .14), [cr, cg, cb] = o.col, thin = clamp(o.step * .3, .55, 1.9), tall = o.box ? o.step * .78 : o.step * 2.7;
     for (let i = 0; i < n; i++) {
       const j = i * 4, z = hash(i + 1); let x = p[j], y = p[j + 1], main = p[j + 3];
@@ -306,9 +316,11 @@ else{float g=ez((R.y*.99-y0)/(R.y*.22))*(1.-ez((G.x*1.35-(1.-y0/R.y)*.5)/.5)),u=
 const FB = brush([4, 4], ['B', 'G'], `float Q=a1.x,t=cl((G.x-Q*.34)/.6);if(t>0.){float g=t*t*(3.-2.*t),u=1.-g;vec2 X=B.xy+a0.xy*B.zw,n=vec2(a1.z+(Q-.5)*R.w*.6,a1.w-E.w);w=n+(X-n)*g;w.x+=sin(g*PI)*(Q-.5)*R.x*.16;
 A=-PI/2.+(a0.w+PI/2.+(a1.y>.5?PI:0.))*g+sin(E.z*.9+a0.x*5.+a0.y*4.)*.07;N=R.w*.5*u+(.4+.78*a0.z)*G.y*1.12*g;float b=(.15+2.05*pow(a0.z,1.25))*g+u*.34*cl(t*6.);e=G.z;
 vec2 D=w-E.xy;float d=length(D),r=max(90.,B.w*.16);if(d<r){float m=(1.-d/r)*G.w,v=m*m*(3.-2.*m),a=mod(atan(-D.y,-D.x)-A+PI/2.,PI)-PI/2.;A+=a*v;w+=D*(v*G.y*2.4/(d+1.));b+=v*.16;}c=b*vec3(.95,.97,1.);}`);
+/* on a phone she stands in the middle, measured from shoulder to shoulder */
+const midx = () => { const X = []; for (let i = 0; i < fc.length; i += 6) if (fc[i + 2] > .06) X.push(fc[i]); X.sort((a, b) => a - b); return X.length ? (X[Math.floor(X.length * .004)] + X[Math.floor(X.length * .996)]) / 2 : 0; }; let MIDX = 0;
 let OG = null, FG = null, og = 0, fg = 0;
 const stock = () => { if (!gl) return; OB.free(OG); FB.free(FG); FG = null; const n = hx.length / 3, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = hx[j * 3]; d[j * 4 + 1] = hx[j * 3 + 1]; d[j * 4 + 2] = hx[j * 3 + 2]; d[j * 4 + 3] = hash(j); } OG = OB.load(d);
-  const nN = NAME.length / 2; if (!nN || !fc.length) return; const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f); };
+  const nN = NAME.length / 2; if (!nN || !fc.length) return; MIDX = midx(); const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f); };
 const opening = () => {
   if (sy > H * 1.1) return; if (show.on) return universe(); const go = clamp(sy / (H * .5));
   OB.draw(OG, { G: [og = chase(og, go, 14), tilt$.lean, S * .115 + .5, 0] });
@@ -351,20 +363,55 @@ const raise = () => {
   }
   const n = show.n = hx.length / 3, wide = W >= 760; sX = new Float32Array(n); sY = new Float32Array(n);
   /* the stars: a galaxy with two arms, and a far sky around it */
-  sW = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const o = i * 4, a = hash(i + .11), b = hash(i + 7.3), c = hash(i + 31.7), d = hash(i + 63.1); if (a < .2) { const v = b * 2 - 1, th = c * PI * 2, q = Math.sqrt(1 - v * v), R = 3 + d * 3; sW[o] = Math.cos(th) * q * R; sW[o + 1] = v * R; sW[o + 2] = Math.sin(th) * q * R; } else { const rr = a < .42 ? .02 + Math.pow(b, 1.7) * .3 : .07 + Math.pow(b, .75) * 1.1, th = a < .42 ? c * PI * 2 : (c < .5 ? 0 : PI) + rr * 4.4 + (d - .5) * (1.5 - rr * .6) * (.35 + hash(i + 5)), g = hash(i + 90) + hash(i + 91) - 1; sW[o] = Math.cos(th) * rr; sW[o + 2] = Math.sin(th) * rr; sW[o + 1] = g * (a < .42 ? .5 * Math.sqrt(Math.max(0, rr * (.36 - rr))) : .05); } sW[o + 3] = hash(i + 47); }
+  sW = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const o = i * 4, a = hash(i + .11), b = hash(i + 7.3), c = hash(i + 31.7), d = hash(i + 63.1); if (a < .5) { const v = b * 2 - 1, th = c * PI * 2, q = Math.sqrt(1 - v * v), R = .35 * Math.pow(18, d); sW[o] = Math.cos(th) * q * R; sW[o + 1] = v * R; sW[o + 2] = Math.sin(th) * q * R; } else { const rr = a < .62 ? .02 + Math.pow(b, 1.7) * .3 : .07 + Math.pow(b, .75) * 1.1, th = a < .62 ? c * PI * 2 : (c < .5 ? 0 : PI) + rr * 4.4 + (d - .5) * (1.5 - rr * .6) * (.35 + hash(i + 5)), g = hash(i + 90) + hash(i + 91) - 1; sW[o] = Math.cos(th) * rr; sW[o + 2] = Math.sin(th) * rr; sW[o + 1] = g * (a < .62 ? .5 * Math.sqrt(Math.max(0, rr * (.36 - rr))) : .05); } sW[o + 3] = hash(i + 47); }
   sN = null;
   /* the moments, and one tool for every seven of them */
-  const N = wide ? 440 : 260; fr = []; for (let i = 0; i < N; i++) { const rr = .07 * Math.pow(16, hash(i + 2.2)), th = hash(i + 14.4) * PI * 2, g = hash(i + 71) * 2 - 1, ap = i % 7 === 3; fr.push({ x: Math.cos(th) * rr, z: Math.sin(th) * rr, y: g * rr * (.62 - .5 * clamp(rr / .7)), ap, f: ap ? APPN + Math.floor(i / 7) % 10 : (i * 7) % APPN, s: ap ? .0165 : .024 + hash(i + 8) * .01 }); }
+  { const t0 = performance.now(); fr = hang(); show.ms = performance.now() - t0; }
 };
 const showOff = () => { show.on = 0; document.body.classList.remove('show'); sN = null; show.px = null; if (qp) { Object.values(tex).forEach(t => gl.deleteTexture(t)); tex = {}; gl.deleteProgram(qp); qp = null; gl.useProgram(prg); } setTimeout(() => { if (cur === 'inicio' && sy < H * .5) say('hi', 'Hi, I’m Cue, your guide. Ruth designed me to show you around.', null, 1); }, 700); setTimeout(tiltTip, 7200); };
 /* leaving early goes straight to the ending: whatever is on screen settles into her name */
 const wrapShow = () => { if (show.on && !show.cut && show.t < JOIN) { show.cut = 1; show.fade = 0; show.at = show.t; show.t = NAMED; } };
+const cam = (c, ex, ey) => {
+  const far = W >= 760 ? 1.9 : 2.5, close = CLOSE(), go = clamp((c - DIVE) / (JOIN + .3 - DIVE)), e = go * go * (3 - 2 * go), back = ez((c - JOIN) / 2.1); let ld = Math.log(far * (1 - .07 * ez(c / 5))); ld += (Math.log(close) - ld) * e; const hold = Math.exp(ld), D = Math.exp(Math.log(hold) + (Math.log(far * .9) - Math.log(hold)) * back);
+  const yaw = .5 + c * .13 * (1 - e * .4) + ex * .05, pit = .82 * (1 - e) + .03 + back * .75 + ey * .03, rol = -.3 * (1 - e) - .3 * back; return { D, hold, Cy: Math.cos(yaw), Sy: Math.sin(yaw), Cp: Math.cos(pit), Sp: Math.sin(pit), Cr: Math.cos(rol), Sr: Math.sin(rol) };
+};
+/* which recording each picture comes from: two of the same never hang side by side */
+const FROM = f => f < 10 ? 0 : f < 20 ? 1 : f < 24 ? 2 : f < 32 ? 3 : f < 40 ? 4 : f < 48 ? 5 : f < 53 ? 6 : f < 55 ? 7 : f < 58 ? 8 : f < 61 ? 9 : f < 64 ? 10 : f < 66 ? 11 : f < 68 ? 12 : 13 + f - APPN;
+/* the pictures are hung from the camera's own path: at each stop, wherever the screen is empty, one goes up, until it is full from edge to edge */
+const hang = () => {
+  const stops = [[JOIN, .13, .24, .9], [4.4, .11, .21, .84], [3.9, .1, .19, .8], [3.4, .085, .16, .74], [2.85, .07, .13, .66], [2.2, .055, .1, .56], [1.3, .045, .08, .46]].map(([c, a, b, q]) => ({ C: cam(c, 0, 0), a, b, q })), max = W >= 760 ? 430 : 300, F = H, cx = W / 2, cy = H / 2, out = [], P = [], R0 = Math.hypot(W, H) / 2, used = new Uint8Array(FRM.length), tall = W < 760 ? .8 : 1; let sd = 0; const rnd = () => hash(++sd * 1.37 + 5.1);
+  const look = (o, C) => { const X = o.x * C.Cy - o.z * C.Sy, Z = o.x * C.Sy + o.z * C.Cy, Y = -o.y * C.Cp - Z * C.Sp, z = Z * C.Cp - o.y * C.Sp + C.D; if (z < .03) return null; const p = F / z, x = cx + (X * C.Cr - Y * C.Sr) * p, y = cy + (X * C.Sr + Y * C.Cr) * p; let h = o.s * p; if (h > H * .47) return null; const g = FRM[o.f], ar = g[2] / g[3]; if (ar > 1) h *= .72; const w = h * ar; return x + w / 2 < 0 || x - w / 2 > W || y + h / 2 < 0 || y - h / 2 > H ? null : { x, y, w, h }; };
+  for (const { C, a, b, q } of stops) {
+    const g = Math.max(14, H * .03), nx = Math.ceil(W / g), ny = Math.ceil(H / g), full = new Uint8Array(nx * ny); let left = nx * ny; const fill = r => { if (!r || r.h < 14) return; for (let j = Math.max(0, Math.ceil((r.y - r.h / 2) / H * ny - .5)); j < ny && (j + .5) / ny * H <= r.y + r.h / 2; j++) for (let i = Math.max(0, Math.ceil((r.x - r.w / 2) / W * nx - .5)); i < nx && (i + .5) / nx * W <= r.x + r.w / 2; i++) if (!full[j * nx + i]) { full[j * nx + i] = 1; left--; } };
+    out.forEach(o => fill(look(o, C)));
+    for (let guard = 0; left > nx * ny * (1 - q) && out.length < max && guard < 400; guard++) {
+      let at = -1, best = -1; for (let t = 0; t < 40; t++) { const i = Math.floor(rnd() * nx * ny); if (full[i]) continue; const X = (i % nx + .5) / nx * W, Y = (Math.floor(i / nx) + .5) / ny * H; let d = 1e9; for (const v of P) { const s = v[v.now]; if (s) d = Math.min(d, Math.max(Math.abs(X - s.x) - s.w / 2, Math.abs(Y - s.y) - s.h / 2)); } if (d > best) { best = d; at = i; } } if (at < 0) break;
+      const ap = out.length % 7 === 3, x = ((at % nx) + .2 + rnd() * .6) / nx * W - cx, y = (Math.floor(at / nx) + .2 + rnd() * .6) / ny * H - cy, z = C.D * (.6 + rnd() * 1.1), vx = x * z / F, vy = y * z / F, X = vx * C.Cr + vy * C.Sr, Y = vy * C.Cr - vx * C.Sr, Q = z - C.D, yy = -(C.Cp * Y + C.Sp * Q), Z = C.Cp * Q - C.Sp * Y;
+      const o = { x: X * C.Cy + Z * C.Sy, z: Z * C.Cy - X * C.Sy, y: yy, ap, f: ap ? APPN : 0, s: z * (a + rnd() * (b - a)) * (ap ? .5 : tall) };
+      /* the recording that is farthest from its own kind, at every stop */
+      const me = stops.map(s => look(o, s.C)), near = new Float32Array(24).fill(9), twin = new Uint8Array(FRM.length); P.forEach((v, n) => { const k = FROM(out[n].f); for (let i = 0; i < stops.length; i++) { const u = v[i], w = me[i]; if (!u || !w || u.h < 18 || w.h < 18) continue; const d = Math.hypot(u.x - w.x, u.y - w.y) / R0; if (d < near[k]) near[k] = d; twin[out[n].f] = 1; } });
+      let top = -99; for (let f = ap ? APPN : 0; f < (ap ? FRM.length : APPN); f++) { const v = Math.min(near[FROM(f)], .8) * 3 - used[f] * .1 - twin[f] * .5 + rnd() * .2; if (v > top) { top = v; o.f = f; } }
+      used[o.f]++; out.push(o); const v = stops.map(s => look(o, s.C)); v.now = stops.findIndex(s => s.C === C); P.push(v); fill(v[v.now]);
+    }
+    P.forEach(v => { v.now = Math.min(stops.length - 1, stops.findIndex(s => s.C === C) + 1); });
+  }
+  /* then they trade places until every recording is as far from its own kind as it can be, at every moment of the flight */
+  const n = out.length, C2 = []; for (let c = 1; c <= JOIN + .01; c += .3) C2.push(cam(Math.min(c, JOIN), 0, 0)); const V = out.map(o => C2.map(C => { const v = look(o, C); return v && v.h > 20 ? v : null; })), E = new Float32Array(n * n);
+  /* how much a pair would show as a pair: near each other, and large enough to notice */
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { let e = 0; for (let k = 0; k < C2.length; k++) { const a = V[i][k], b = V[j][k]; if (!a || !b) continue; const d = Math.max(Math.abs(a.x - b.x) / (a.w + b.w), Math.abs(a.y - b.y) / (a.h + b.h)); if (d < 2.6) e = Math.max(e, (2.6 - d) * (2.6 - d) * Math.min(1.5, Math.min(a.h, b.h) / (H * .1))); } E[i * n + j] = E[j * n + i] = e; }
+  const count = new Uint16Array(FRM.length); out.forEach(o => count[o.f]++);
+  for (let pass = 0; pass < 12; pass++) for (let i = 0; i < n; i++) {
+    const g = new Float32Array(24), t = new Float32Array(FRM.length), o = out[i]; for (let j = 0; j < n; j++) if (j !== i) { const e = E[i * n + j]; if (e) { g[FROM(out[j].f)] += e; t[out[j].f] += e; } }
+    let low = 1e9, at = o.f; count[o.f]--; for (let f = o.ap ? APPN : 0; f < (o.ap ? FRM.length : APPN); f++) { const v = g[FROM(f)] * (f < 32 ? 3.2 : 1) + t[f] * 4 + count[f] * .06 - (f === o.f ? .02 : 0); if (v < low) { low = v; at = f; } } o.f = at; count[at]++;
+  }
+  if (window.HOLD) { show.near = [n]; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (FROM(out[i].f) === FROM(out[j].f)) for (let k = 0; k < C2.length; k++) { const a = look(out[i], C2[k]), b = look(out[j], C2[k]); if (a && b && Math.min(a.h, b.h) > H * .06 && Math.max(Math.abs(a.x - b.x) / (a.w + b.w), Math.abs(a.y - b.y) / (a.h + b.h)) < .75) { show.near.push([out[i].f, out[j].f, k, FROM(out[i].f) < 4 ? 'P' : '']); break; } } }
+  return out;
+};
 const universe = () => {
   const dt = Math.min(.05, Math.max(.004, T - (show.last || T - .016))); show.last = T; if (sy > 8) wrapShow(); let t = show.t + dt; if (t > DIVE && !show.ready && !show.cut && (show.held += dt) < 5) t = DIVE; show.t = t; if (show.cut) show.fade = clamp(show.fade + dt / .5); if (t >= END) return showOff(), opening();
   const c = show.cut ? show.at + show.fade * .3 : t, cx = W / 2, cy = H / 2, wide = W >= 760, F = H, far = wide ? 1.9 : 2.5, close = CLOSE();
   /* one camera, one move: a slow approach, the dive, a held breath in front of the one, and back out */
-  const go = clamp((c - DIVE) / (JOIN + .3 - DIVE)), e = go * go * (3 - 2 * go), back = ez((c - JOIN) / 2.1); let ld = Math.log(far * (1 - .07 * ez(c / 5))); ld += (Math.log(close) - ld) * e; const hold = Math.exp(ld), D = Math.exp(Math.log(hold) + (Math.log(far * .9) - Math.log(hold)) * back);
-  const yaw = .5 + c * .13 * (1 - e * .4) + (eye.x / W - .5) * .05, pit = .82 * (1 - e) + .03 + back * .75 + (eye.y / H - .5) * .03, rol = -.3 * (1 - e) - .3 * back, Cy = Math.cos(yaw), Sy = Math.sin(yaw), Cp = Math.cos(pit), Sp = Math.sin(pit), Cr = Math.cos(rol), Sr = Math.sin(rol); let vx = 0, vy = 0, vz = 0;
+  const { D, hold, Cy, Sy, Cp, Sp, Cr, Sr } = cam(c, eye.x / W - .5, eye.y / H - .5); let vx = 0, vy = 0, vz = 0;
   const see = (x, y, z, d) => { const X = x * Cy - z * Sy, Z = x * Sy + z * Cy, Y = -y * Cp + Z * -Sp, Q = Z * Cp - y * Sp; vx = X * Cr - Y * Sr; vy = X * Sr + Y * Cr; vz = Q + d; };
   const light = ez(c / 1.3) * (1 - (show.cut ? show.fade : 0)), name = t - NAMED, ds = 60 * Math.max(dt, .008), go2 = clamp(sy / (H * .5));
   /* the stars, which end up being the needles */
@@ -377,7 +424,7 @@ const universe = () => {
     rest(i, go2); const tx = hx[i * 3], ty = hx[i * 3 + 1] - sy, on = hx[i * 3 + 2], w = clamp((name - (on ? Math.hypot(tx - cx, ty - cy) / R0 * .5 + h * .18 : h * .35)) / .95), q = 1 - Math.pow(1 - w, 3); if (on && show.cut) { x = tx; y = ty; A = rA; L = rL * q; B = rB * ez(w * 1.6); } else if (on) B *= 1 - q; else { x += (tx - x) * q; y += (ty - y) * q; A = rA; L = rL * q; B += (rB - B) * q; } sX[i] = x; sY[i] = y; if (B < .015) continue; put(x, y, A, L, B * .95, B * .97, B * .98, (1.1 + h * h * 1.5) * (1 - q) + (S * .115 + .5) * q);
   }
   /* the pictures */
-  const spot = f => { see(f.x, f.y, f.z, c > JOIN ? hold : D); if (vz < .012) return null; const p = F / vz, g = FRM[f.f], ar = g[2] / g[3], lat = Math.hypot(vx, vy); let h = f.s * p, a = (1 - ez((h / H - .4) / .1)) * (vz < .12 ? 1 - (1 - ez((lat - .012) / .012)) * clamp((.12 - vz) / .04) : 1); if (ar > 1) h *= .72; const s = ez((h - 9) / 24); let w = h * ar; if (s < 1) { const z = 3.2 + h * .16; w = z + (w - z) * s; h = z + (h - z) * s; } return { x: cx + vx * p, y: cy + vy * p, w, h, a, s, z: vz, m: clamp(1.15 - (vz - .1) * .5, .35, 1) }; };
+  const spot = f => { see(f.x, f.y, f.z, c > JOIN ? hold : D); if (vz < .012) return null; const p = F / vz, g = FRM[f.f], ar = g[2] / g[3], lat = Math.hypot(vx, vy); let h = f.s * p, a = (1 - ez((h / H - .4) / .1)) * (vz < .12 ? 1 - (1 - ez((lat - .012) / .012)) * clamp((.12 - vz) / .04) : 1); if (ar > 1) h *= .72; const s = ez((h - 9) / 24); let w = h * ar; if (s < 1) { const z = 3.2 + h * .16; w = z + (w - z) * s; h = z + (h - z) * s; } return { x: cx + vx * p, y: cy + vy * p, w, h, a, s, z: vz, m: clamp(1.25 - vz / D * .3, .5, 1) }; };
   /* when a picture comes apart: the middle of the screen first */
   const wait$ = (x, y) => Math.hypot(x - cx, y - cy) / R0 * .5;
   if (c > JOIN && !sN && show.px) {
@@ -415,7 +462,7 @@ const universe = () => {
 const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = un(FACE.b), a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255; if (v < .05) continue; const c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i); P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
 const portrait = () => {
   const r = box(face$), h = r.height, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34); fg = chase(fg, clamp(sy / end), 11); if (r.bottom < -MG - 40 || r.top > H * 1.7 || !FG || fg < .002) return;
-  const w = h * FACE.c / FACE.r, cell = h / FACE.r; FB.draw(FG, { B: [r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] });
+  const w = h * FACE.c / FACE.r, cell = h / FACE.r; FB.draw(FG, { B: [W < 760 ? W / 2 - MIDX * w : r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] });
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
@@ -513,28 +560,46 @@ const sample = (el, now) => { const mp = el.classList.contains('mg-f') && $('mot
 /* ---------- weaving: every piece of work opens out of the surface ---------- */
 const PAL = { morrow: [[255, 122, 69], [255, 200, 112], [106, 90, 156], [245, 239, 230]], ground: [[255, 79, 26], [242, 238, 229], [138, 132, 121], [255, 79, 26]] }, BASE = { morrow: [21, 19, 31], ground: [17, 17, 17] };
 const wv = new Map();
-const WB = LITE ? brush([3, 3, 3], ['O', 'K'], `float g=ez(K.x*1.5-a0.z*.5);if(g>0.){w=a0.xy+O.xy;A=-PI/2.+sin(E.z*.8+a0.x*.008)*.09*(1.-K.y);N=(O.z*.37*g*(1.-K.y)+.01)*2.;e=O.z*.1/.62;c=mix(a1,a2,K.z)*K.w;}`) : null;
+const WB = gl ? brush([3, 3, 3], ['O', 'K'], `float g=ez(K.x*1.5-a0.z*.5);if(g>0.){w=a0.xy+O.xy;A=-PI/2.+sin(E.z*.8+a0.x*.008)*.09*(1.-K.y);N=(O.z*.37*g*(1.-K.y)+.01)*2.;e=O.z*.1/.62;c=mix(a1,a2,K.z)*K.w;}`) : null;
 const strew = (o, tint, D, smp) => { const P = [], w = o.w, h = o.h; for (const c of o.c) { if (c.e < 0) continue; let a, b; if (D) { const i = (clamp(Math.floor(c.y / h * smp.h), 0, smp.h - 1) * smp.w + clamp(Math.floor(c.x / w * smp.w), 0, smp.w - 1)) * 4; b = [D[i], D[i + 1], D[i + 2]]; a = b.map(v => v + 18); } else if (tint) { a = PAL[tint][Math.floor(c.z * 4)]; b = BASE[tint]; } else a = b = [57, 67, 74]; P.push(c.x, c.y, c.z, ...a.map(v => v / 255), ...b.map(v => v / 255)); } if (o.gb) WB.free(o.gb); o.gb = WB.load(new Float32Array(P)); o.gd = !!(D || tint); };
 /* nothing plays behind its own entrance: the needles build the first picture, and the film starts from that same picture */
 const hold = (el, on) => { const m = $('motion-piece', el), v = m || $('video', el); if (!v || !!v.held === on) return; v.held = on; if (m) m.go(); else if (!on && v.due) { v.due = 0; v.play().catch(() => {}); } };
-const findWork = () => { $$('.vs,.rframe,.mg-f').forEach(el => { if (el.closest('.pp')) return; let o = wv.get(el); if (!o) { o = { el, u: reduce ? 1 : 0, w: 0, h: 0, cv: document.createElement('canvas') }; o.cv.className = 'wv'; o.g = o.cv.getContext('2d'); if (!reduce) { el.style.setProperty('--op', 0); hold(el, true); } wv.set(el, o); if (!el.dataset.tint) sample(el, performance.now()); } if (!o.cv.isConnected) { const c = $('.ctl', el); c ? el.insertBefore(o.cv, c) : el.append(o.cv); } }); wv.forEach((o, el) => { if (!el.isConnected) { if (o.gb) WB.free(o.gb); wv.delete(el); } }); };
+/* a whole picture seen through the mesh */
+const melt = gl ? (() => {
+  const P = gl.createProgram(), sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(P, o); }, U = {};
+  sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 q;uniform vec4 R;uniform vec4 B;out vec2 p;out vec2 t;
+void main(){t=q*.5+.5;p=t*B.zw;vec2 w=B.xy+p;gl_Position=vec4(w.x/R.x*2.-1.,1.-(w.y+R.z)/(R.y+R.z*2.)*2.,0.,1.);}`);
+  sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;in vec2 p;in vec2 t;uniform sampler2D I;uniform vec4 G;uniform vec4 K;uniform vec4 C;out vec4 o;
+float h(vec2 v){return fract(sin(dot(v,vec2(41.3,289.1)))*4375.85);}
+float ez(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
+float sm(float a,float b,float k){float q=max(k-abs(a-b),0.)/k;return min(a,b)-q*q*k*.25;}
+void main(){float s=min(G.z,G.w);vec2 u=(p+G.xy)/G.zw,n=floor(u),f=(u-n-.5)*G.zw;float r=K.y,rb=r*.6,d=length(f)-r,k=s*.14;
+for(int i=0;i<4;i++){vec2 a=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);vec2 e=min(n,n+a);float g=ez(K.x*2.9-h(e+(i<2?.5:9.5))*.55);if(g<=0.)continue;float L=g*.5*(i<2?G.z:G.w),x=clamp(dot(f,a),0.,L);d=sm(d,length(f-a*x)-rb*(g>=1.?1.:1.-.55*x/L),k);}
+vec2 c=floor(u+.5),v=abs((u-c)*G.zw);float g=ez((K.x-.42-h(c+3.)*.18)/.36);if(g>0.){vec2 S=(G.zw*.5-rb)*(1.-g);float ro=min(S.x,S.y)*.75;vec2 z=v-S+ro;float b=length(max(z,0.))+min(max(z.x,z.y),0.)-ro;d=min(d,g>=1.?-9.:-b);}
+float a=clamp(.5-d*K.z,0.,1.);vec3 l=mix(texture(I,t).rgb,C.rgb,C.a);o=vec4(l*a,a);}`);
+  gl.bindAttribLocation(P, 0, 'q'); gl.linkProgram(P); ['R', 'B', 'G', 'K', 'C', 'I'].forEach(u => { U[u] = gl.getUniformLocation(P, u); });
+  const V = gl.createVertexArray(); gl.bindVertexArray(V); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  return (tx, tint, r, w, h, g, m, s) => { gl.useProgram(P); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(U.I, 0); gl.uniform4f(U.R, W, H, MG, 0); gl.uniform4f(U.B, r.left, r.top, w, h); gl.uniform4f(U.G, GAP, GAP, g[0], g[1]); gl.uniform4f(U.K, m, s * .115, cv.width / W, 0); gl.uniform4f(U.C, ...(tint ? tint.map(v => v / 255) : [0, 0, 0]), tint ? 1 : 0); gl.bindVertexArray(V); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null); gl.useProgram(prg); };
+})() : null;
+/* the picture a film will start on goes to the chip before its turn, one at a time, so nothing stops the scroll */
+let loading = 0;
+const stage = () => { if (loading || reduce) return; for (const [el, o] of wv) {
+  if (o.tx || o.u > 0 || el.dataset.tint) continue; const r = el.getBoundingClientRect(); if (!r.width || r.top > H * 3.5 || r.bottom < 0) continue; const m = $('motion-piece', el), v = m ? m.v : $('video', el), still = m ? (m.live ? null : m.img) : $('.cov', el); if (!v) continue; if (still ? !(still.complete && still.naturalWidth) : !(v.readyState > 1 && v.paused)) continue;
+  const q = Math.min(devicePixelRatio || 1, 1.6), w = Math.round(r.width * q), h = Math.round(r.height * q); loading = 1; createImageBitmap(still || v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(b => { if (o.u <= 0 || life(o.u).fuse <= 0) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MAG_FILTER', 'LINEAR'], ['MIN_FILTER', 'LINEAR']].forEach(([a, c]) => gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${a}`], gl[c])); o.tx = t; } b.close?.(); }).catch(() => {}).finally(() => { loading = 0; }); return;
+} }; if (gl) setInterval(stage, 120);
+const findWork = () => { $$('.vs,.rframe,.mg-f').forEach(el => { if (el.closest('.pp')) return; let o = wv.get(el); if (!o) { o = { el, u: reduce ? 1 : 0, w: 0, h: 0 }; if (!reduce) { el.style.setProperty('--op', 0); hold(el, true); } wv.set(el, o); if (!el.dataset.tint) sample(el, performance.now()); } }); wv.forEach((o, el) => { if (!el.isConnected) { if (o.gb) WB.free(o.gb); if (o.tx) gl.deleteTexture(o.tx); wv.delete(el); } }); };
 let GAP = 26;
 let wLast = 0;
 const weaves = now => { const dt = now - wLast; wLast = now; GAP = W < 760 ? 16 : 26;
   wv.forEach(o => {
     const el = o.el, r = box(el); if (!r.width && !reduce && o.u) { o.u = 0; el.style.setProperty('--op', 0); } if (!r.width || r.bottom < -40 || r.top > innerHeight + 40) return; const w = LITE ? Math.round(r.width) : el.offsetWidth, h = LITE ? Math.round(r.height) : el.offsetHeight, s = W < 760 ? 11 : 14;
-    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const q = WB ? 0 : Math.min(devicePixelRatio || 1, 2); o.cv.width = (w + GAP * 2) * q; o.cv.height = (h + GAP * 2) * q; o.cv.style.cssText = `left:${-GAP}px;top:${-GAP}px;width:${w + GAP * 2}px;height:${h + GAP * 2}px`; o.q = q; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
-    { const k = arrive(el, r), u0 = o.u; o.u = k; if (o.u !== u0) { if (k >= 1) hold(el, false); else if (k <= 0) { hold(el, true); o.gd = false; }  const q = life(o.u).fuse; el.style.setProperty('--op', q); if (!LITE) el.style.setProperty('--bl', q < 1 ? `blur(${(s * 1.1 * (1 - q)).toFixed(1)}px)` : 'none'); } }
-    const g = o.g, done = o.u >= 1 || o.u <= 0; if (done && o.off) return; if (WB) { o.off = done; if (done) return; const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; if (!o.gb || o.gw !== o.c || (!o.gd && D)) { o.gw = o.c; strew(o, tint, D, smp); } const { up, dot, fuse } = life(o.u); WB.draw(o.gb, { O: [r.left, r.top, s, 0], K: [up, dot, fuse, 1 - ez((o.u - .82) / .18)] }); return; }
-    if (done !== !!o.off) { o.off = done; o.cv.style.visibility = done ? 'hidden' : ''; } const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; g.setTransform(o.q, 0, 0, o.q, 0, 0); g.clearRect(0, 0, w + GAP * 2, h + GAP * 2); if (done) return;
-    const { up, dot, fuse } = life(o.u); g.save(); g.beginPath(); g.rect(GAP, GAP, w, h); g.clip(); g.lineCap = 'round'; g.globalAlpha = 1 - ez((o.u - .82) / .18); g.lineWidth = s * .2;
-    for (const c of o.c) {
-      if (c.e < -s / 2 || r.top + c.y > H + 20 + MG * 2) continue; const q = ez(up * 1.5 - c.z * .5); if (q <= 0) continue; const l = s * .37 * q * (1 - dot) + .01, a = (Math.sin(T * .8 + c.x * .008) * .09) * (1 - dot), x = c.x + GAP, y = c.y + GAP;
-      if (D) { const i = (clamp(Math.floor(c.y / h * smp.h), 0, smp.h - 1) * smp.w + clamp(Math.floor(c.x / w * smp.w), 0, smp.w - 1)) * 4, e = 18 * (1 - fuse); g.strokeStyle = `rgb(${D[i] + e | 0},${D[i + 1] + e | 0},${D[i + 2] + e | 0})`; }
-      else if (tint) { const P = PAL[tint][Math.floor(c.z * 4)], B = BASE[tint]; g.strokeStyle = `rgb(${P.map((v, n) => v + (B[n] - v) * fuse | 0)})`; } else g.strokeStyle = '#39434a';
-      g.beginPath(); g.moveTo(x - Math.sin(a) * l, y - Math.cos(a) * l); g.lineTo(x + Math.sin(a) * l, y + Math.cos(a) * l); g.stroke();
-    }
-    g.restore();
+    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.g = [sx, sy]; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
+    { const k = arrive(el, r), u0 = o.u; o.u = k; if (o.u !== u0) { if (k >= 1) hold(el, false); else if (k <= 0) { hold(el, true); o.gd = false; }  const f = life(o.u).fuse, q = el.dataset.tint ? ez((o.u - .88) / .12) : o.tx ? (o.u >= .95 ? 1 : 0) : ez((f - .1) / .8); if (q !== o.q) { o.q = q; el.style.setProperty('--op', q); } } }
+    const done = o.u >= 1 || o.u <= 0; if (done) { if (o.tx && !o.off) { gl.deleteTexture(o.tx); o.tx = null; } o.off = 1; return; } o.off = 0;
+    const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; if (!o.gb || o.gw !== o.c || (!o.gd && D)) { o.gw = o.c; strew(o, tint, D, smp); }
+    const { up, dot, fuse } = life(o.u), net = fuse > 0 && (o.tx || tint), out = net ? 1 - ez(fuse / (tint ? .6 : .16)) : 1 - ez((o.u - .82) / .18); if (net) melt(o.tx, tint ? BASE[tint] : null, r, w, h, o.g, fuse, s); if (out > 0) WB.draw(o.gb, { O: [r.left, r.top, s, 0], K: [up, dot, tint ? fuse : 0, out] });
   });
 };
 let moved$ = -9e9; addEventListener('scroll', () => { moved$ = performance.now(); }, { passive: true }); if (LITE) new ResizeObserver(() => { ep++; }).observe($('#main'));
