@@ -151,7 +151,7 @@ $('#nav').innerHTML = NAV.filter(n => !CASEID.includes(n[0])).map(n => `<a href=
 const cv = $('#field'), gl = reduce ? null : cv.getContext('webgl2', { alpha: true, antialias: !LITE, premultipliedAlpha: true });
 let W = 0, H = 0, S = 18, cur = 'inicio', burst = 0, T = 0, sy = 0;
 const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9e9 }, SM = () => innerWidth < 900;
-let prg, uR, vb; const MAX = 60000, buf = new Float32Array(MAX * 8); let nb = 0;
+let prg, uR, vb, quad; const MAX = 60000, buf = new Float32Array(MAX * 8); let nb = 0;
 if (gl) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   prg = gl.createProgram();
@@ -162,7 +162,7 @@ void main(){Z=e>0.?e:R.z;L=max(a.w,Z);p=vec2(q.x*(L*.5+Z+1.),q.y*(Z+1.));float s
 precision highp float;in vec2 p;in vec3 k;in float L;in float Z;out vec4 o;
 void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x)-h,0.),p.y))-r;float a=1.-smoothstep(-.6,.5,d);float t=clamp(p.x/max(L,1.)+.5,0.,1.);float m=mix(1.,mix(.5,1.1,t*t),clamp(L/Z-1.6,0.,1.));o=vec4(k*m*a,a*clamp(max(k.r,max(k.g,k.b))*1.6,0.,1.));}`));
   gl.linkProgram(prg); gl.useProgram(prg); uR = gl.getUniformLocation(prg, 'R');
-  const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const qb = quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   let l = gl.getAttribLocation(prg, 'q'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
   vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW);
   l = gl.getAttribLocation(prg, 'a'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, 0); gl.vertexAttribDivisor(l, 1);
@@ -172,6 +172,25 @@ void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x
 }
 const put = (x, y, a, l, r, g, b, e = 0) => { if (nb >= MAX) return; const o = nb++ * 8; buf[o + 7] = e; buf[o] = x; buf[o + 1] = y + MG; buf[o + 2] = a; buf[o + 3] = l; buf[o + 4] = r; buf[o + 5] = g; buf[o + 6] = b; };
 const flush = rad => { if (!nb) return; gl.uniform3f(uR, W, H + MG * 2, rad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, nb * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); nb = 0; };
+/* the big crowds are worked out by the graphics chip: every needle is sent there once, and each frame only says where the page is */
+const FS = `#version 300 es
+precision highp float;in vec2 p;in vec3 k;in float L;in float Z;out vec4 o;
+void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x)-h,0.),p.y))-r;float a=1.-smoothstep(-.6,.5,d);float t=clamp(p.x/max(L,1.)+.5,0.,1.);float m=mix(1.,mix(.5,1.1,t*t),clamp(L/Z-1.6,0.,1.));o=vec4(k*m*a,a*clamp(max(k.r,max(k.g,k.b))*1.6,0.,1.));}`;
+const brush = (sizes, unis, body) => {
+  if (!gl) return null; const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }, P = gl.createProgram();
+  gl.attachShader(P, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 q;${sizes.map((n, i) => `in vec${n} a${i};`).join('')}uniform vec4 R;uniform vec4 E;${unis.map(u => `uniform vec4 ${u};`).join('')}out vec2 p;out vec3 k;out float L;out float Z;
+const float PI=3.14159265;float ez(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}float cl(float x){return clamp(x,0.,1.);}
+void main(){vec2 w=vec2(0.);float A=0.,N=0.,e=1.;vec3 c=vec3(0.);${body}
+if(max(c.r,max(c.g,c.b))<.012||w.y<-90.-R.z||w.y>R.y+R.z+90.){gl_Position=vec4(2.,2.,2.,1.);p=vec2(0.);k=c;L=1.;Z=1.;return;}
+Z=e;L=max(N,Z);p=vec2(q.x*(L*.5+Z+1.),q.y*(Z+1.));float s=sin(A),o=cos(A);w+=vec2(p.x*o-p.y*s,p.x*s+p.y*o);k=c;gl_Position=vec4(w.x/R.x*2.-1.,1.-(w.y+R.z)/(R.y+R.z*2.)*2.,0.,1.);}`));
+  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(P, 0, 'q'); sizes.forEach((_, i) => gl.bindAttribLocation(P, i + 1, 'a' + i)); gl.linkProgram(P); const U = {}; ['R', 'E', ...unis].forEach(u => { U[u] = gl.getUniformLocation(P, u); }); const w = sizes.reduce((a, b) => a + b);
+  return {
+    load(data) { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); let o = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, w * 4, o * 4); gl.vertexAttribDivisor(i + 1, 1); o += n; }); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return { v, b, n: data.length / w }; },
+    free(c) { if (c) { gl.deleteVertexArray(c.v); gl.deleteBuffer(c.b); } },
+    draw(c, vals) { gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
+  };
+};
 const hash0 = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, HT = Float64Array.from({ length: 8192 }, (_, i) => hash0(i)), hash = i => i >= 0 && i < 8192 && (i | 0) === i ? HT[i] : hash0(i);
 /* where things are. On a phone every place is measured once, all together, and then only follows the scroll; asking the page again in every frame is what makes a finger drag feel heavy */
 let ep = 0, epWas = -1, spot = new WeakMap(), MG = 0;
@@ -187,16 +206,23 @@ let ride = null; const field = on => { const M = LITE && on ? 150 : 0; if (M !==
 const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = p.top < 0 && p.bottom > H * .9, k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
 
 /* how far an element has come. It all happens at the entrance: 0 as its top edge crosses the bottom of the screen, 1 a short scroll later. From there on it is solid. */
+/* and it takes its time: a fast flick of the thumb can throw a screen past in a moment, so every entrance runs by its own clock, never faster than this, and once it has begun it gets to the end */
+let fdt = .016, fno = 0; const runs = new Map(), chase = (v, to, rate) => { v += (to - v) * (1 - Math.exp(-fdt * rate)); return Math.abs(to - v) < .0006 ? to : v; };
+const glide = (id, to, top) => {
+  if (reduce || !gl) return 1; let o = runs.get(id); if (!o) runs.set(id, o = { k: 0, f: -1 }); if (o.f === fno) return o.k; o.f = fno; if (top > H * 1.02) return o.k = 0; if (o.k >= 1) return 1;
+  return o.k = Math.min(1, Math.max(o.k + (o.k > .3 ? fdt / 1.7 : 0), Math.min(to, o.k + fdt / .72)));
+};
 let room = 0; const born = performance.now();
 const come = (top, h) => { if (reduce || !gl) return 1; if (top + sy < H * .96) return clamp((performance.now() - born - 250) / 1700); return clamp((H - top) / Math.max(40, Math.min(H * .14 + Math.min(h, H * .26), H - top + room - 6))); };
 /* what is seen together arrives together: everything in one scene shares one clock */
 const SCENE = '.me,.cut,.psy,.name,.kit,.fold,.mg-h,.mg,.reel,#theatre,.th-info,#numero,.loop,.bye,.car', seen = new Map();
 const scene = e => { if (e.__s === undefined) { const c = e.closest('.clip'); e.__s = c ? (e.tagName === 'FIGCAPTION' ? 'cap' : 'pair') : e.closest(SCENE) ? 'in' : ''; e.__r = c ? c.parentElement : e.closest('.fold') ? $('#skst') : e.closest(SCENE); } return e.__s; };
 const arrive = (e, b) => {
-  const s = scene(e); if (!s) return come(b.top, b.height); const id = s === 'cap' ? e.__r.lastElementChild : e.__r; let k = seen.get(id); if (k !== undefined) return k;
-  if (s === 'cap') k = SM() ? null : come(Math.min(...$$('figcaption', e.__r).map(x => box(x).top)), H * .12);
-  else if (s === 'pair' && SM()) k = null; else { const R = e.__r, q = box(R); if (R.__w !== W) { R.__w = W; R.__p = R.matches('.car,.loop,.bye,#numero') ? parseFloat(getComputedStyle(R).paddingTop) : 0; } const pad = R.__p; k = come(q.top + pad, e.__r.matches('.car') ? H * .3 : q.height - pad); }
-  if (k === null) return come(b.top, b.height); seen.set(id, k); return k;
+  const s = scene(e); if (!s || (SM() && s === 'pair')) return glide(e, come(b.top, b.height), b.top); if (SM() && s === 'cap') return glide(e, come(b.top, b.height), b.top);
+  const id = s === 'cap' ? e.__r.lastElementChild : e.__r; const was = seen.get(id); if (was !== undefined) return was; let k;
+  if (s === 'cap') { const t = Math.min(...$$('figcaption', e.__r).map(x => box(x).top)); k = glide(id, come(t, H * .12), t); }
+  else { const R = e.__r, q = box(R); if (R.__w !== W) { R.__w = W; R.__p = R.matches('.car,.loop,.bye,#numero') ? parseFloat(getComputedStyle(R).paddingTop) : 0; } const t = q.top + R.__p; k = glide(id, come(t, R.matches('.car') ? H * .3 : q.height - R.__p), t); }
+  seen.set(id, k); return k;
 };
 /* the life of a needle: it stands for most of the way in, then quickly shrinks into a fine dot, and the dots melt together. They never get thicker. */
 const life = k => ({ up: clamp(k / .16), dot: ez((k - .6) / .17), fuse: ez((k - .73) / .21) });
@@ -209,7 +235,7 @@ const collect = () => {
   $$(TXT).forEach(e => { if (units.has(e) || e.closest('.vs,.pp,.sr,#fpan') || e.classList.contains('sr')) return; units.set(e, { e, k: -1, p: null, q: +e.dataset.q || 0 }); });
   $$(BOX).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, box: 1 }); });
   $$(PLAIN).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, plain: 1 }); });
-  units.forEach((u, e) => { if (!e.isConnected) units.delete(e); });
+  units.forEach((u, e) => { if (!e.isConnected) { if (u.gpu) LB.free(u.gpu); units.delete(e); } });
 };
 const lum = s => (s.match(/[\d.]+/g) || [238, 241, 242]).slice(0, 3).map(v => v / 255);
 /* draw the element's own glyphs, then set points along every stroke: x, y, half the stroke's width, and whether a needle stands there (one in three; it breaks into three dots) */
@@ -230,23 +256,26 @@ const textPts = e => {
   while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`]); } }
   let font = '', asc = 0; const pad = fs * .3;
   const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad, y + pad + asc); }), step, LITE ? 3000 : 5200);
-  for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p, step, w: b.width, h: b.height, col: lum(cs.color), from: null };
+  for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p: p, step, w: b.width, h: b.height, col: lum(cs.color), from: null };
 };
 const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
 const shape = u => {
   const e = u.e, o = u.box ? boxPts(e) : textPts(e);
   if (e.dataset.from) { /* one number turns into the next */ const f = getComputedStyle(e), fs = parseFloat(f.fontSize); o.from = glyphs(o.w, o.h, g => { g.font = `${f.fontWeight} ${fs}px ${f.fontFamily}`; g.textAlign = 'center'; const m = g.measureText('H'); g.fillText(e.dataset.from, o.w / 2, (o.h + m.actualBoundingBoxAscent) / 2); }, o.step, 5200); }
+  if (LB && !o.from) { const n = o.p.length / 4, d = new Float32Array(o.p.length); for (let i = 0; i < n; i++) { const j = i * 4; d[j] = o.p[j]; d[j + 1] = o.p[j + 1]; d[j + 2] = o.p[j + 3]; d[j + 3] = hash(i + 1); } if (u.gpu) LB.free(u.gpu); u.gpu = n ? LB.load(d) : null; o.p = null; }
   return o;
 };
+const LB = brush([4], ['O', 'K', 'C'], `float z=a0.w,g=ez(K.x*1.5-z*.5),a=a0.z>.5?g:K.y;if(a>=.02){w=a0.xy+O.xy;float d=distance(w,E.xy),n=d<170.?(1.-d/170.)*.8*sign(w.x-E.x):0.;A=-PI/2.+(sin(E.z*.8+w.x*.008)*.09+n)*(1.-K.y);N=a0.z>.5?O.w*g*(1.-K.y):0.;e=O.z/.62;c=C.rgb*(a*(.7+.3*K.y)*K.z);}`);
 let budget = 0;
 const letters = () => {
-  const calm = performance.now() - moved$ > 140; budget = LITE ? 2 : 9; const hq = held();
+  const calm = performance.now() - moved$ > 140; const clk = performance.now(); budget = LITE ? 3 : 9; const hq = held();
   units.forEach(u => {
-    const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (LITE && calm && !u.p && !u.plain && budget > 0 && b.top < H * 5) { budget--; u.p = shape(u); } return; }
+    const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (LITE && calm && !u.p && !u.plain && budget > 0 && b.top < H * 14 && performance.now() - clk < 3) { budget--; u.p = shape(u); } return; }
     const k = u.q ? Math.min(arrive(u.e, b), clamp((hq - u.q) / .09 + (u.q < .1 ? 1 : 0))) : arrive(u.e, b), F = u.p && u.p.from, solid = F ? ez((k - .86) / .14) : life(k).fuse;
-    if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; u.e.style.opacity = k >= 1 ? '' : solid; }
+    if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; const op = k >= 1 ? '' : String(Math.round(solid * 50) / 50); if (op !== u.op) { u.op = op; u.e.style.opacity = op; if (LITE) u.e.style.willChange = op === '' || op === '0' ? '' : 'opacity'; } }
     if (u.plain) return; if (k >= 1 || k <= 0) { if (k < 1 && !u.p && budget > 0) { budget--; u.p = shape(u); } return; }
     if (!u.p || Math.abs(u.p.w - b.width) > 2 || Math.abs(u.p.h - b.height) > 2) { if (budget <= 0 && !u.p) return; budget--; u.p = shape(u); }
+    if (!u.p.from) { const o = u.p, { up, dot } = life(k); if (u.gpu) LB.draw(u.gpu, { O: [b.left, b.top, clamp(o.step * .3, .55, 1.9), o.box ? o.step * .78 : o.step * 2.7], K: [up, dot, 1 - ez((k - .86) / .14), 0], C: [...o.col, 1] }); return; }
     const o = u.p, p = o.p, G = o.from, n = p.length / 4, { up, dot, fuse } = life(k), move = G ? ez((k - .36) / .4) : 1, fade = 1 - ez((k - .86) / .14), [cr, cg, cb] = o.col, thin = clamp(o.step * .3, .55, 1.9), tall = o.box ? o.step * .78 : o.step * 2.7;
     for (let i = 0; i < n; i++) {
       const j = i * 4, z = hash(i + 1); let x = p[j], y = p[j + 1], main = p[j + 3];
@@ -266,11 +295,21 @@ const build = () => {
   W = document.documentElement.clientWidth; MG = 0; ride = null; ep++; cv.style.height = cv.style.position = cv.style.transform = ''; H = Math.max(innerHeight, cv.offsetHeight || 0); S = W < 760 ? 8 : W < 1500 ? 15 : 18; const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; units.forEach(u => { u.p = null; }); if (!gl) return; gl.viewport(0, 0, cv.width, cv.height);
   const L = parseFloat(getComputedStyle($('#inicio')).paddingLeft), w = W - 2 * L, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; let f = 300; g.font = `900 ${f}px Geologica,sans-serif`; let m = g.measureText('RUTH'); f *= w / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft); g.font = `900 ${f}px Geologica,sans-serif`; m = g.measureText('RUTH'); const mid = H * .5, bh = Math.min(H * .56, m.actualBoundingBoxAscent * (W < 760 ? 1.9 : 1.25)), base = mid + bh / 2; g.setTransform(1, 0, 0, bh / m.actualBoundingBoxAscent, 0, 0); g.fillText('RUTH', L + m.actualBoundingBoxLeft, base * m.actualBoundingBoxAscent / bh); const d = g.getImageData(0, 0, W, H).data;
   const nx = Math.round(w / S), sx = w / nx; hx = []; NAME = []; for (let y = S / 2; y < H; y += S) for (let i = -Math.ceil(L / sx); i <= nx + Math.ceil(L / sx); i++) { const x = L + (i + .5) * sx, on = d[(Math.round(y) * W + clamp(Math.round(x), 0, W - 1)) * 4 + 3] > 110 ? 1 : 0; hx.push(x, y, on); if (on) NAME.push(x, y); }
+  stock();
 };
+const OB = brush([4], ['G'], `float x=a0.x,y0=a0.y,z=a0.w;w=vec2(x,y0-E.w);float d=distance(w,E.xy),m=cl(1.-d/190.),t=atan(E.y-w.y,E.x-x);e=G.z;float B;
+if(a0.z>.5){float l=cl((G.x-z*.35)/.4);A=-PI/2.+(m<.02?sin(E.z*.7+x*.006)*.14+G.y*.95:m*(mod(t+PI*3.5,PI*2.)-PI));N=(1.-l)*R.w*1.02;B=.98*(1.-l);}
+else{float g=ez((R.y*.99-y0)/(R.y*.22))*(1.-ez((G.x*1.35-(1.-y0/R.y)*.5)/.5)),u=cl(1.-d/320.);A=t;N=(.3+u*.5)*g*R.w*1.02;B=(.17+u*.4)*g;}c=B*vec3(.93,.95,.96);`);
+/* her face: every needle knows its place in the name and its place in the portrait */
+const FB = brush([4, 4], ['B', 'G'], `float Q=a1.x,t=cl((G.x-Q*.34)/.6);if(t>0.){float g=t*t*(3.-2.*t),u=1.-g;vec2 X=B.xy+a0.xy*B.zw,n=vec2(a1.z+(Q-.5)*R.w*.6,a1.w-E.w);w=n+(X-n)*g;w.x+=sin(g*PI)*(Q-.5)*R.x*.16;
+A=-PI/2.+(a0.w+PI/2.+(a1.y>.5?PI:0.))*g+sin(E.z*.9+a0.x*5.+a0.y*4.)*.07;N=R.w*.5*u+(.4+.78*a0.z)*G.y*1.12*g;float b=(.15+2.05*pow(a0.z,1.25))*g+u*.34*cl(t*6.);e=G.z;
+vec2 D=w-E.xy;float d=length(D),r=max(90.,B.w*.16);if(d<r){float m=(1.-d/r)*G.w,v=m*m*(3.-2.*m),a=mod(atan(-D.y,-D.x)-A+PI/2.,PI)-PI/2.;A+=a*v;w+=D*(v*G.y*2.4/(d+1.));b+=v*.16;}c=b*vec3(.95,.97,1.);}`);
+let OG = null, FG = null, og = 0, fg = 0;
+const stock = () => { if (!gl) return; OB.free(OG); FB.free(FG); FG = null; const n = hx.length / 3, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = hx[j * 3]; d[j * 4 + 1] = hx[j * 3 + 1]; d[j * 4 + 2] = hx[j * 3 + 2]; d[j * 4 + 3] = hash(j); } OG = OB.load(d);
+  const nN = NAME.length / 2; if (!nN || !fc.length) return; const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f); };
 const opening = () => {
   if (sy > H * 1.1) return; if (show.on) return universe(); const go = clamp(sy / (H * .5));
-  for (let i = 0, j = 0; i < hx.length; i += 3, j++) { const y = hx[i + 1] - sy; if (y < -20 - MG) continue; rest(j, go); if (rB < .015) continue; put(hx[i], y, rA, rL, rB * .93, rB * .95, rB * .96); }
-  flush(S * .115 + .5);
+  OB.draw(OG, { G: [og = chase(og, go, 14), tilt$.lean, S * .115 + .5, 0] });
 };
 /* needle j once everything has settled: part of her name, or of the quiet field around it that looks at you */
 let rA = 0, rL = 0, rB = 0;
@@ -373,22 +412,13 @@ const universe = () => {
 };
 const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = un(FACE.b), a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255; if (v < .05) continue; const c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i); P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
 const portrait = () => {
-  const r = box(face$); if (r.bottom < -40 || r.top > H * 1.7 || !NAME.length || sy < 2) return;
-  const h = r.height, w = h * FACE.c / FACE.r, cx = r.left + r.width / 2, cy = r.top + h / 2, cell = h / FACE.r, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34), g = clamp(sy / end), nN = NAME.length / 2, live = performance.now() - eye.last < 2600 ? 1 : .55;
-  for (let i = 0; i < fc.length; i += 6) {
-    const q = fc[i + 4], q2 = fc[i + 5], v = fc[i + 2], t = clamp((g - q * .34) / .6); if (t <= 0) continue; const e = t * t * (3 - 2 * t), out = 1 - e, s = Math.floor(q2 * nN) * 2;
-    /* from a needle of RUTH to its place in the face */
-    const X = cx + fc[i] * w, Y = cy + fc[i + 1] * h, bow = Math.sin(e * PI) * (q - .5) * W * .16; let x = NAME[s] + (q - .5) * S * .6 + (X - NAME[s] - (q - .5) * S * .6) * e + bow, y = NAME[s + 1] - sy + (Y - NAME[s + 1] + sy) * e, A = -PI / 2 + (fc[i + 3] + PI / 2 + (q2 > .5 ? PI : 0)) * e, L = (S * .5 * out + (.4 + .78 * v) * cell * 1.12 * e) , B = (.15 + 2.05 * Math.pow(v, 1.25)) * e + out * .34 * clamp(t * 6);
-    if (y < -20 - MG || y > H + 20 + MG) continue; A += Math.sin(T * .9 + fc[i] * 5 + fc[i + 1] * 4) * .07;
-    const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy), R = Math.max(90, h * .16); if (d < R) { const m = (1 - d / R) * live, m2 = m * m * (3 - 2 * m); let da = (Math.atan2(-dy, -dx) - A) % PI; if (da > PI / 2) da -= PI; else if (da < -PI / 2) da += PI; A += da * m2; const ps = m2 * cell * 2.4 / (d + 1); x += dx * ps; y += dy * ps; B += m2 * .16; }
-    put(x, y, A, L, B * .95, B * .97, B);
-  }
-  flush(Math.max(cell * .285, .85));
+  const r = box(face$), h = r.height, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34); fg = chase(fg, clamp(sy / end), 11); if (r.bottom < -MG - 40 || r.top > H * 1.7 || !FG || fg < .002) return;
+  const w = h * FACE.c / FACE.r, cell = h / FACE.r; FB.draw(FG, { B: [r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] });
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
-const pin$ = $('#hourpin'), held = () => { const b = box(pin$); return clamp(-b.top / Math.max(1, b.height - H)); };
-const waveAt = () => { const r = box(wave$); return [r, clamp((H - r.top) / (H * .3)), held()]; };
+const pin$ = $('#hourpin'), heldNow = () => { const b = box(pin$); return clamp(-b.top / Math.max(1, b.height - H)); }; let HQ = 0; const held = () => HQ;
+const waveAt = () => { const r = box(wave$); return [r, glide('wave', clamp((H - r.top) / (H * .3)), r.top), held()]; };
 const wave = () => {
   const [r, f, p] = waveAt(); if (!r.height || r.top > H || r.bottom < 0 || !f) return; const s = W < 760 ? 7 : 12, n = Math.round(r.width / s), sx = r.width / n, mid = r.top + r.height / 2, run = ez(p / .4), out = ez((p - .3) / .34), zoom = ez((p - .72) / .2);
   for (let c = 0; c < n; c++) { const x = r.left + (c + .5) * sx, u = c / (1 + 5 * zoom), sh = u + run * 90, i0 = Math.floor(sh), fr = sh - i0, amp = q => (.22 + .78 * Math.abs(Math.sin(q * .11) * Math.cos(q * .043))) * (.25 + .75 * Math.abs(Math.sin(q * 1.7 + 2))), am = (amp(i0) * (1 - fr) + amp(i0 + 1) * fr) * (1 + .12 * Math.sin(T * 3 + c * .5) * zoom) * r.height / 2, keep = u / n < 1 / 6 ? 1 : 1 - clamp(out * 1.7 - (1 - u / n) * .7), m = Math.max(1, Math.round(am / s)); for (let j = -m; j <= m; j++) { const z = hash(c * 31 + j), t = clamp((f - z * .4) / .6), o = 1 - t * t * (3 - 2 * t); if (!t || !keep) continue; const v = (.5 + .5 * f) * t * (.12 + .88 * keep); put(x, mid + j * s * .96, -PI / 2, s * .96 * (1 - o) * keep, v * .93, v * .95, v * .96); } }
@@ -418,7 +448,7 @@ const mgBuild = (w, h) => {
 const back = t => { t = clamp(t); return t < .16 ? -.035 * Math.sin(t / .16 * PI) : 1 + 2.1 * Math.pow((t - .16) / .84 - 1, 3) + 1.1 * Math.pow((t - .16) / .84 - 1, 2); };
 const motion = now => {
   const r = box(mgs), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
-  const k = clamp((H - r.top) / (H * .4)); if (mg.to !== null) mg.p += (mg.to - mg.p) * Math.min(1, dt * 7); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= 7) { mg.p -= 7; if (mg.to !== null) mg.to -= 7; } if (mg.p < 0) { mg.p += 7; if (mg.to !== null) mg.to += 7; } mg.p = Math.min(mg.p, 6.9999);
+  const k = glide('mg', clamp((H - r.top) / (H * .4)), r.top); if (mg.to !== null) mg.p += (mg.to - mg.p) * Math.min(1, dt * 7); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= 7) { mg.p -= 7; if (mg.to !== null) mg.to -= 7; } if (mg.p < 0) { mg.p += 7; if (mg.to !== null) mg.to += 7; } mg.p = Math.min(mg.p, 6.9999);
   const i = Math.floor(mg.p), f = mg.p - i, m = clamp((f - .42) / .58), A = mg.S[i], B = mg.S[(i + 1) % 7], at = i + ez(m), near = Math.round(mg.p) % 7;
   /* the playhead stays put and the films slide under it, one after the other, round and round */
   { const gap = r.width * (W < 760 ? .4 : 1 / 5.4), see = W < 760 ? .5 : 2.2; KF.forEach((b, n) => { const d = ((n - at) % 7 + 10.5) % 7 - 3.5, v = clamp((see - Math.abs(d)) / .6 + .4); b.style.transform = `translateX(${(d * gap).toFixed(1)}px)`; b.style.opacity = v; b.style.visibility = v < .02 ? 'hidden' : ''; }); } if (near !== mg.on) { mg.on = near; KF.forEach((b, n) => b.classList.toggle('on', n === near)); }
@@ -453,7 +483,7 @@ $$('.mg').forEach(a => {
   setInterval(() => { face(); if (!el.duration || document.hidden) return; const q = el.currentTime / el.duration; if (!hold) { rg.value = q * 1000; rg.style.setProperty('--k', q); } tm.textContent = `${f2(el.currentTime)} / ${f2(el.duration)}`; }, 100); face();
 });
 
-let lastF = 0;
+let lastF = 0, docH = 0, hqWas = -1;
 /* the email: under the pointer its letters step up and its underline stands into needles, like a voice */
 const ml = $('#mail'), mlx = { on: 0, k: 0, x: 0, tx: 0, was: 0 };
 { const t = ml.textContent; ml.setAttribute('aria-label', t); ml.replaceChildren(...[...t].map(c => { const s = document.createElement('span'); s.textContent = c; s.setAttribute('aria-hidden', 'true'); return s; }));
@@ -469,8 +499,9 @@ const mailLine = () => {
   for (let i = 0; i < n; i++) { const x = b.left + (i + .5) * b.width / n, q = near(x), l = 3 + (fs * .16 + q * fs * 1.25) * (.55 + .45 * Math.sin(T * 7 + i * .9) * Math.cos(T * 2.3 + i * .37)) * o.k, v = (.45 + .55 * q) * o.k; put(x, y0 + l / 2, -PI / 2, l, v, v, v); }
   flush(1.4);
 };
+const tickClock = () => { const p = reduce ? 1 : HQ, left = Math.round(3600 - 3540 * ez((p - .05) / .6)); const s = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (clock.textContent !== s) clock.textContent = s; };
 const frame = now => {
-  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; lastF = now; sy = scrollY; room = document.documentElement.scrollHeight - innerHeight - sy; T = now / 1000;
+  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; fdt = Math.min(.05, Math.max(.004, (now - lastF) / 1000)); fno++; lastF = now; sy = scrollY; if (!LITE || ep !== epWas) docH = document.documentElement.scrollHeight - innerHeight; room = docH - sy; { const p = heldNow(); HQ = Math.abs(p - HQ) > .0006 ? chase(HQ, p, 9) : p; if (HQ !== hqWas) { hqWas = HQ; tickClock(); } } T = now / 1000;
   if (now - eye.last > 2600) { eye.tx = W * (.5 + .34 * Math.sin(T * .43)); eye.ty = H * (.42 + .26 * Math.sin(T * .61 + 1)); } tilt$.lean += (tilt$.to - tilt$.lean) * .1; eye.x += (eye.tx - eye.x) * .09; eye.y += (eye.ty - eye.y) * .09;
   if (!gl) return; measure(); carry(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now);
 };
@@ -480,15 +511,18 @@ const sample = (el, now) => { if (el.classList.contains('mg-f')) { let o = lens.
 /* ---------- weaving: every piece of work opens out of the surface ---------- */
 const PAL = { morrow: [[255, 122, 69], [255, 200, 112], [106, 90, 156], [245, 239, 230]], ground: [[255, 79, 26], [242, 238, 229], [138, 132, 121], [255, 79, 26]] }, BASE = { morrow: [21, 19, 31], ground: [17, 17, 17] };
 const wv = new Map();
-const findWork = () => { $$('.vs,.rframe,.mg-f').forEach(el => { if (el.closest('.pp')) return; let o = wv.get(el); if (!o) { o = { el, u: reduce ? 1 : 0, w: 0, h: 0, cv: document.createElement('canvas') }; o.cv.className = 'wv'; o.g = o.cv.getContext('2d'); if (!reduce) el.style.setProperty('--op', 0); wv.set(el, o); } if (!o.cv.isConnected) { const c = $('.ctl', el); c ? el.insertBefore(o.cv, c) : el.append(o.cv); } }); wv.forEach((o, el) => { if (!el.isConnected) wv.delete(el); }); };
+const WB = LITE ? brush([3, 3, 3], ['O', 'K'], `float g=ez(K.x*1.5-a0.z*.5);if(g>0.){w=a0.xy+O.xy;A=-PI/2.+sin(E.z*.8+a0.x*.008)*.09*(1.-K.y);N=(O.z*.37*g*(1.-K.y)+.01)*2.;e=O.z*.1/.62;c=mix(a1,a2,K.z)*K.w;}`) : null;
+const strew = (o, tint, D, smp) => { const P = [], w = o.w, h = o.h; for (const c of o.c) { if (c.e < 0) continue; let a, b; if (D) { const i = (clamp(Math.floor(c.y / h * smp.h), 0, smp.h - 1) * smp.w + clamp(Math.floor(c.x / w * smp.w), 0, smp.w - 1)) * 4; b = [D[i], D[i + 1], D[i + 2]]; a = b.map(v => v + 18); } else if (tint) { a = PAL[tint][Math.floor(c.z * 4)]; b = BASE[tint]; } else a = b = [57, 67, 74]; P.push(c.x, c.y, c.z, ...a.map(v => v / 255), ...b.map(v => v / 255)); } if (o.gb) WB.free(o.gb); o.gb = WB.load(new Float32Array(P)); o.gd = !!(D || tint); };
+const findWork = () => { $$('.vs,.rframe,.mg-f').forEach(el => { if (el.closest('.pp')) return; let o = wv.get(el); if (!o) { o = { el, u: reduce ? 1 : 0, w: 0, h: 0, cv: document.createElement('canvas') }; o.cv.className = 'wv'; o.g = o.cv.getContext('2d'); if (!reduce) el.style.setProperty('--op', 0); wv.set(el, o); } if (!o.cv.isConnected) { const c = $('.ctl', el); c ? el.insertBefore(o.cv, c) : el.append(o.cv); } }); wv.forEach((o, el) => { if (!el.isConnected) { if (o.gb) WB.free(o.gb); wv.delete(el); } }); };
 let GAP = 26;
 let wLast = 0;
 const weaves = now => { const dt = now - wLast; wLast = now; GAP = W < 760 ? 16 : 26;
   wv.forEach(o => {
     const el = o.el, r = box(el); if (!r.width && !reduce && o.u) { o.u = 0; el.style.setProperty('--op', 0); } if (!r.width || r.bottom < -40 || r.top > innerHeight + 40) return; const w = LITE ? Math.round(r.width) : el.offsetWidth, h = LITE ? Math.round(r.height) : el.offsetHeight, s = W < 760 ? 11 : 14;
-    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const q = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 2); o.cv.width = (w + GAP * 2) * q; o.cv.height = (h + GAP * 2) * q; o.cv.style.cssText = `left:${-GAP}px;top:${-GAP}px;width:${w + GAP * 2}px;height:${h + GAP * 2}px`; o.q = q; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
+    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const q = WB ? 0 : Math.min(devicePixelRatio || 1, 2); o.cv.width = (w + GAP * 2) * q; o.cv.height = (h + GAP * 2) * q; o.cv.style.cssText = `left:${-GAP}px;top:${-GAP}px;width:${w + GAP * 2}px;height:${h + GAP * 2}px`; o.q = q; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
     { const k = arrive(el, r), u0 = o.u; o.u = k; if (o.u !== u0) { const q = life(o.u).fuse; el.style.setProperty('--op', q); if (!LITE) el.style.setProperty('--bl', q < 1 ? `blur(${(s * 1.1 * (1 - q)).toFixed(1)}px)` : 'none'); } }
-    const g = o.g, done = o.u >= 1 || o.u <= 0; if (done && o.off) return; if (done !== !!o.off) { o.off = done; o.cv.style.visibility = done ? 'hidden' : ''; } const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; g.setTransform(o.q, 0, 0, o.q, 0, 0); g.clearRect(0, 0, w + GAP * 2, h + GAP * 2); if (done) return;
+    const g = o.g, done = o.u >= 1 || o.u <= 0; if (done && o.off) return; if (WB) { o.off = done; if (done) return; const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; if (!o.gb || o.gw !== o.c || (!o.gd && D)) { o.gw = o.c; strew(o, tint, D, smp); } const { up, dot, fuse } = life(o.u); WB.draw(o.gb, { O: [r.left, r.top, s, 0], K: [up, dot, fuse, 1 - ez((o.u - .82) / .18)] }); return; }
+    if (done !== !!o.off) { o.off = done; o.cv.style.visibility = done ? 'hidden' : ''; } const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; g.setTransform(o.q, 0, 0, o.q, 0, 0); g.clearRect(0, 0, w + GAP * 2, h + GAP * 2); if (done) return;
     const { up, dot, fuse } = life(o.u); g.save(); g.beginPath(); g.rect(GAP, GAP, w, h); g.clip(); g.lineCap = 'round'; g.globalAlpha = 1 - ez((o.u - .82) / .18); g.lineWidth = s * .2;
     for (const c of o.c) {
       if (c.e < -s / 2 || r.top + c.y > H + 20 + MG * 2) continue; const q = ez(up * 1.5 - c.z * .5); if (q <= 0) continue; const l = s * .37 * q * (1 - dot) + .01, a = (Math.sin(T * .8 + c.x * .008) * .09) * (1 - dot), x = c.x + GAP, y = c.y + GAP;
@@ -576,7 +610,6 @@ let urlT = 0, ready = false, ly = scrollY, lt0 = performance.now(), fast = 0;
 const onScroll = () => {
   sy = scrollY; const V = VH(), now = performance.now(), dy = scrollY - ly, dt = Math.max(16, now - lt0); ly = scrollY; lt0 = now; fast = Math.abs(dy) / dt * 1000 / V > 5 && !busy ? fast + dt : 0; if (fast > 700) say('fast', 'In a hurry? I can take you to the most watched one.', ['Take me', () => go('numero')], 1);
   let s = SECS[0]; SECS.forEach(x => { if (box(x).top < V * .5) s = x; }); if (s.id !== cur || !ready) { if (ready && line.classList.contains('on') && now$ !== 'hi') hush(); cur = s.id; if (ready) { clearTimeout(urlT); urlT = setTimeout(() => history.replaceState(null, '', '#' + cur), LITE ? 260 : 0); } const nav = cur === 'numero' ? 'cronicas' : cur === 'fuentes' ? 'carruseles' : cur; $$('#rail a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + nav)); if (cur === 'contact') recap(); const l = LINES[cur] && LINES[cur](); if (l && ready) { const at = cur; setTimeout(() => { if (cur === at) say('s-' + at, ...l); }, 500); } }
-  { const p = reduce ? 1 : waveAt()[2], left = Math.round(3600 - 3540 * ez((p - .05) / .6)); const s = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (clock.textContent !== s) clock.textContent = s; }
 };
 let tick = 0; addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; onScroll(); }); }, { passive: true });
 
