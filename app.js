@@ -191,6 +191,7 @@ Z=e;L=max(N,Z);p=vec2(q.x*(L*.5+Z+1.),q.y*(Z+1.));float s=sin(A),o=cos(A);w+=vec
   gl.attachShader(P, sh(gl.FRAGMENT_SHADER, even ? FS.replace('k*m*a', 'min(k,1.)*a') : FS)); gl.bindAttribLocation(P, 0, 'q'); sizes.forEach((_, i) => gl.bindAttribLocation(P, i + 1, 'a' + i)); gl.linkProgram(P); /* a brush that could not be prepared stays quiet */ const ok = gl.getProgramParameter(P, gl.LINK_STATUS), U = {}; ['R', 'E', ...unis].forEach(u => { U[u] = gl.getUniformLocation(P, u); }); const w = sizes.reduce((a, b) => a + b);
   return {
     load(data) { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); let o = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, w * 4, o * 4); gl.vertexAttribDivisor(i + 1, 1); o += n; }); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return { v, b, n: data.length / w }; },
+    set(c, data) { gl.bindBuffer(gl.ARRAY_BUFFER, c.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.bindBuffer(gl.ARRAY_BUFFER, vb); },
     free(c) { if (c) { gl.deleteVertexArray(c.v); gl.deleteBuffer(c.b); } },
     draw(c, vals) { if (!ok || !c || !c.n) return; wipe(); gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
   };
@@ -316,13 +317,14 @@ if(a0.z>.5){float l=cl((G.x-z*.35)/.4);A=-PI/2.+(m<.02?sin(E.z*.7+x*.006)*.14+G.
 else{float g=ez((R.y*.99-y0)/(R.y*.22))*(1.-ez((G.x*1.35-(1.-y0/R.y)*.5)/.5)),u=cl(1.-d/320.);A=t;N=(.3+u*.5)*g*R.w*1.02;B=(.17+u*.4)*g;}c=B*vec3(.93,.95,.96);`);
 /* her face: every needle knows its place in the name and its place in the portrait */
 const FB = brush([4, 4], ['B', 'G'], `float Q=a1.x,t=cl((G.x-Q*.34)/.6);if(t>0.){float g=t*t*(3.-2.*t),u=1.-g;vec2 X=B.xy+a0.xy*B.zw,n=vec2(a1.z+(Q-.5)*R.w*.6,a1.w-E.w);w=n+(X-n)*g;w.x+=sin(g*PI)*(Q-.5)*R.x*.16;
-A=-PI/2.+(a0.w+PI/2.+(a1.y>.5?PI:0.))*g+sin(E.z*.9+a0.x*5.+a0.y*4.)*.07;N=R.w*.5*u+(.4+.78*a0.z)*G.y*1.12*g;float b=(.15+2.05*pow(a0.z,1.25))*g+u*.34*cl(t*6.);e=G.z;
+A=-PI/2.+(a0.w+PI/2.+(a1.y>.5?PI:0.))*g+sin(E.z*.9+a0.x*5.+a0.y*4.)*.07;N=R.w*.5*u+(.4+.78*a0.z)*G.y*1.12*g;float b=(.15+2.05*pow(a0.z,1.25))*cl(a0.z*25.-.25)*g+u*.34*cl(t*6.);e=G.z;
 vec2 D=w-E.xy;float d=length(D),r=max(90.,B.w*.16);if(d<r){float m=(1.-d/r)*G.w,v=m*m*(3.-2.*m),a=mod(atan(-D.y,-D.x)-A+PI/2.,PI)-PI/2.;A+=a*v;w+=D*(v*G.y*2.4/(d+1.));b+=v*.16;}c=b*vec3(.95,.97,1.);}`);
 /* on a phone she stands in the middle, measured from shoulder to shoulder */
 const midx = () => { const X = []; for (let i = 0; i < fc.length; i += 6) if (fc[i + 2] > .06) X.push(fc[i]); X.sort((a, b) => a - b); return X.length ? (X[Math.floor(X.length * .004)] + X[Math.floor(X.length * .996)]) / 2 : 0; }; let MIDX = 0;
-let OG = null, FG = null, og = 0, fg = 0;
-const stock = () => { if (!gl) return; OB.free(OG); FB.free(FG); FG = null; const n = hx.length / 3, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = hx[j * 3]; d[j * 4 + 1] = hx[j * 3 + 1]; d[j * 4 + 2] = hx[j * 3 + 2]; d[j * 4 + 3] = hash(j); } OG = OB.load(d);
-  const nN = NAME.length / 2; if (!nN || !fc.length) return; MIDX = midx(); const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f); };
+let OG = null, FG = null, EG = null, ED = null, og = 0, fg = 0;
+const stock = () => { if (!gl) return; OB.free(OG); FB.free(FG); FB.free(EG); FG = EG = null; const n = hx.length / 3, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = hx[j * 3]; d[j * 4 + 1] = hx[j * 3 + 1]; d[j * 4 + 2] = hx[j * 3 + 2]; d[j * 4 + 3] = hash(j); } OG = OB.load(d);
+  const nN = NAME.length / 2; if (!nN || !fc.length) return; MIDX = midx(); const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f);
+  ED = new Float32Array(EYE.n.length * 8); EYE.n.forEach((e, i) => { const s = Math.floor(e.b * nN) * 2; ED.set([(e.x) / FACE.c - .5, (e.y) / FACE.r - .5, 0, 0, e.b, e.a, NAME[s], NAME[s + 1]], i * 8); }); EYE.was = ''; peer(0, 0, 0); EG = FB.load(ED); };
 const opening = () => {
   if (sy > H * 1.1) return; if (show.on) return universe(); const go = clamp(sy / (H * .5));
   OB.draw(OG, { G: [og = chase(og, go, 14), tilt$.lean, S * .115 + .5, 0] });
@@ -462,10 +464,34 @@ const universe = () => {
     flush(2);
   }
 };
-const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = un(FACE.b), a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255; if (v < .05) continue; const c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i); P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
+/* her eyes are the same needles as the rest of her, but these can move: the lids and the opening are drawn in the grid of the portrait, column by column */
+const EYE = { n: [], was: '', b: null, a: null, x: 0, y: 0, tx: 0, ty: 0, lid: 0, shut: -1, twice: 0, next: 0, wink: 0, step: 0 };
+const EYES = [
+  { x0: 56, x1: 81, y0: 64, y1: 83, cx: 67.3, l: 59.5, r: 77.5, U: [[58, 77], [60, 75.8], [62, 74.2], [65, 73], [69, 73], [72, 73.8], [75, 74.8], [78, 75.6]], D: [[58, 77.2], [60, 77], [64, 77.7], [66, 77.5], [69, 76.9], [72, 76.1], [75, 76], [78, 76]] },
+  { x0: 89, x1: 115, y0: 61, y1: 80, cx: 99.9, l: 92.5, r: 110.5, U: [[92, 73.6], [94, 72.3], [97, 71], [100, 70], [104, 70], [106, 71.1], [108, 72], [111, 72.8]], D: [[92, 74.2], [95, 74.3], [98, 74.7], [103, 75], [105, 74.7], [108, 74], [111, 73.2]] }];
+const along = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [a, c] = P[i - 1], [b, d] = P[i]; return c + (d - c) * (x - a) / (b - a); } return P[P.length - 1][1]; };
+const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = EYE.b = un(FACE.b), a = EYE.a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255, c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i), e = EYES.find(e => c >= e.x0 && c < e.x1 && r >= e.y0 && r < e.y1); if (e) { const x = c + .5, y = r + .5, out = Math.max(e.l - x, x - e.r, 0); EYE.n.push({ e, x, y, b: hash(i + .37), a: q, U: along(e.U, x), D: along(e.D, x), side: 1 - ez(out / 3) }); continue; } if (v < .05) continue; P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
+/* gx, gy: where she looks, in needles. lid: 0 open, 1 closed. Every needle asks which part of the open eye it has to show now */
+const peer = (gx, gy, lid) => {
+  const key = gx.toFixed(2) + gy.toFixed(2) + lid.toFixed(2); if (key === EYE.was) return false; EYE.was = key; const w = FACE.c, B = (x, y) => EYE.b[y * w + x];
+  EYE.n.forEach((n, i) => { const { e, U, D } = n; let x = n.x, y = n.y;
+    const L = lid * n.side; if (L > 0) { const top = U - 4.5, yl = U + (D + .4 - U) * L; if (y > top && y <= yl) { const t = yl - y; y = t < 1.4 ? U - t : top + (y - top) * (U - 1.4 - top) / (yl - 1.4 - top); } }
+    const dx = Math.abs(x - e.cx), edge = x < e.cx ? e.cx - e.l : e.r - e.cx, up = clamp((y - U + 5) / 4.5), lo = clamp((D + 2.5 - y) / 4), v = ez(Math.min(up, lo)), mx = (1 - ez((dx - 3.2) / (edge - 3.2))) * v, my = (1 - ez((dx - 4) / (edge - 2))) * v; x -= gx * mx; y -= gy * my;
+    const fx = x - .5, fy = y - .5, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, q = fy - iy; ED[i * 8 + 2] = ((B(ix, iy) * (1 - u) + B(ix + 1, iy) * u) * (1 - q) + (B(ix, iy + 1) * (1 - u) + B(ix + 1, iy + 1) * u) * q) / 255; ED[i * 8 + 3] = EYE.a[Math.floor(y) * w + Math.floor(x)] / 255 * PI; });
+  return true; };
+/* she mostly looks at you. Now and then something on the page catches her eye: the menu, the text below, a corner */
+const PLACES = [[0, -1.6], [2.2, -1.1], [.3, 1.4], [-2.2, .7], [2.1, .6], [-2.1, -1]];
+const alive = on => { const E = EYE, r = Math.random;
+  if (!on) { E.tx = E.ty = 0; E.step = 0; E.next = T + 1.4; E.wink = T + .9; }
+  else if (T > E.next) { const ox = E.tx, oy = E.ty; if (E.step > 0) { E.step--; const p = PLACES[Math.floor(r() * PLACES.length)]; E.tx = p[0]; E.ty = p[1]; E.next = T + .7 + r() * 1.1; } else if (E.tx || E.ty) { E.tx = E.ty = 0; E.next = T + 2.6 + r() * 3; } else { E.step = r() < .55 ? 1 : 2; E.next = T; } if (Math.hypot(E.tx - ox, E.ty - oy) > 2.6 && r() < .6) E.wink = Math.min(E.wink, T); }
+  E.x = chase(E.x, E.tx, 19); E.y = chase(E.y, E.ty, 19);
+  if (E.shut < 0 && T > E.wink) { E.shut = 0; E.twice = r() < .16 ? 1 : 0; }
+  let k = 0; if (E.shut >= 0) { E.shut += fdt; const t = E.shut; k = t < .09 ? ez(t / .09) : t < .13 ? 1 : 1 - ez((t - .13) / .19); if (t >= .32) { E.shut = -1; E.wink = E.twice ? T + .12 : T + 2.4 + r() * 3.4; E.twice = 0; } }
+  /* looking down lowers the lid a little */
+  E.lid = Math.max(k, clamp(E.y / 1.5) * .07); if (peer(E.x, E.y, E.lid) && EG) FB.set(EG, ED); };
 const portrait = () => {
   const r = box(face$), h = r.height, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34); fg = chase(fg, clamp(sy / end), 11); if (r.bottom < -MG - 40 || r.top > H * 1.7 || !FG || fg < .002) return;
-  const w = h * FACE.c / FACE.r, cell = h / FACE.r; FB.draw(FG, { B: [W < 760 ? W / 2 - MIDX * w : r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] });
+  const w = h * FACE.c / FACE.r, cell = h / FACE.r; alive(fg > .97); const at = { B: [W < 760 ? W / 2 - MIDX * w : r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] }; FB.draw(FG, at); FB.draw(EG, at);
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
