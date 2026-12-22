@@ -13,7 +13,7 @@ window.makeEditor = ({ $, $$, esc, tc, mmss, FPS, slot, pauseOthers, DATA }) => 
     let ruler = ''; for (let t = 0; t <= D; t += 1) ruler += `<i class="${t % 5 ? '' : 'm'}" style="left:${P(t)}"></i>${t % 5 === 0 ? `<span style="left:${P(t)}">${tc(t).slice(3, 8)}</span>` : ''}`;
     host.innerHTML = `
     <div class="pp">
-      <div class="mon"><div class="bar"><span>Program: Sequence 01</span><b data-tc>00:00:00:00</b></div><div class="vs r916" data-src="media/seek/${k.src}.mp4" data-poster="posters/${k.src}.jpg"></div></div>
+      <div class="mon"><div class="bar"><span>Program: Sequence 01</span><b data-tc>00:00:00:00</b></div><div class="vs r916" data-src="media/seek/${k.src}.mp4" data-poster="posters/first/${k.src}.jpg?2"></div></div>
       <div class="seq">
         <div class="bar"><span>Sequence 01 · 1080×1920 · ${FPS} fps</span><span class="tool">Selection tool (V)</span><button class="zoom">Zoom to fit</button></div>
         <div class="tracks">
