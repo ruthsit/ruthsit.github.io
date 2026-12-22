@@ -259,14 +259,14 @@ const glyphs = (w, h, draw, step, cap) => {
 const rg = document.createRange();
 const textPts = e => {
   const b = e.getBoundingClientRect(), cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), step = clamp(fs * .048, LITE ? 2.3 : 1.9, 8), L = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n;
-  while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`]); } }
+  while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`, /tabular|tnum/.test(f.fontVariantNumeric + f.fontFeatureSettings) ? r.width - (parseFloat(f.letterSpacing) || 0) : 0]); } }
   let font = '', asc = 0; const pad = fs * .3;
-  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad, y + pad + asc); }), step, LITE ? 3000 : 5200);
+  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f, cell]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad + (cell ? (cell - g.measureText(c).width) / 2 : 0) /* figures of equal width sit in the middle of theirs */, y + pad + asc); }), step, LITE ? 3000 : 5200);
   for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p: p, step, fs, w: b.width, h: b.height, col: lum(cs.color), from: null };
 };
 const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, nx, ny, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
 const shape = u => {
-  const e = u.e, o = u.box ? boxPts(e) : textPts(e);
+  const e = u.e, o = u.box ? boxPts(e) : textPts(e); o.txt = u.box ? '' : e.textContent;
   if (e.dataset.from) { /* one number turns into the next */ const f = getComputedStyle(e), fs = parseFloat(f.fontSize); o.from = glyphs(o.w, o.h, g => { g.font = `${f.fontWeight} ${fs}px ${f.fontFamily}`; g.textAlign = 'center'; const m = g.measureText('H'); g.fillText(e.dataset.from, o.w / 2, (o.h + m.actualBoundingBoxAscent) / 2); }, o.step, 5200); }
   if (LB && !o.from) { const n = o.p.length / 4, d = new Float32Array(o.p.length); for (let i = 0; i < n; i++) { const j = i * 4; d[j] = o.p[j]; d[j + 1] = o.p[j + 1]; d[j + 2] = o.p[j + 3]; d[j + 3] = hash(i + 1); } if (u.gpu) LB.free(u.gpu); u.gpu = n ? LB.load(d) : null; if (u.net) TB.free(u.net); u.net = null; if (!o.box && n && o.step < o.fs * .062) { const t = thread(o.p, o.step); if (t.length) u.net = TB.load(t); } o.p = null; }
   return o;
@@ -289,6 +289,7 @@ const letters = () => {
     if (u.box) web(u, melt, b);
     if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; const op = k >= 1 ? '' : String(Math.round(solid * 50) / 50); if (op !== u.op) { u.op = op; u.e.style.opacity = op; if (LITE) u.e.style.willChange = op === '' || op === '0' ? '' : 'opacity'; } }
     if (u.plain) return; if (k >= 1 || k <= 0) { if (k < 1 && !u.p && budget > 0) { budget--; u.p = shape(u); } return; }
+    if (u.p && !u.box && u.p.txt !== u.e.textContent) { u.p = null; if (u.gpu) LB.free(u.gpu); if (u.net) TB.free(u.net); u.gpu = u.net = null; } /* the needles always spell what the text says now */
     if (!u.p || Math.abs(u.p.w - b.width) > 2 || Math.abs(u.p.h - b.height) > 2) { if (budget <= 0 && !u.p) return; budget--; u.p = shape(u); }
     if (!u.p.from) { const o = u.p, { up, dot } = life(k), O = [b.left, b.top, clamp(o.step * .3, .55, 1.9), o.box ? o.step * .78 : o.step * 2.7], C = [...o.col, 1], out = o.box ? 1 - ez(melt / .5) : 1 - ez((k - .9) / .1); if (u.gpu && out > 0) LB.draw(u.gpu, { O, K: [up, dot, out, 0], C }); if (u.net && melt > 0) TB.draw(u.net, { O, K: [melt, 0, out, 0], C }); return; }
     const o = u.p, p = o.p, G = o.from, n = p.length / 4, { up, dot, fuse } = life(k), move = G ? ez((k - .36) / .4) : 1, fade = 1 - ez((k - .86) / .14), [cr, cg, cb] = o.col, thin = clamp(o.step * .3, .55, 1.9), tall = o.box ? o.step * .78 : o.step * 2.7;
@@ -475,8 +476,12 @@ const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s),
 const peer = (gx, gy, lid) => {
   const key = gx.toFixed(2) + gy.toFixed(2) + lid.toFixed(2); if (key === EYE.was) return false; EYE.was = key; const w = FACE.c, B = (x, y) => EYE.b[y * w + x];
   EYE.n.forEach((n, i) => { const { e, U, D } = n; let x = n.x, y = n.y;
-    const L = lid * n.side; if (L > 0) { const top = U - 4.5, yl = U + (D + .4 - U) * L; if (y > top && y <= yl) { const t = yl - y; y = t < 1.4 ? U - t : top + (y - top) * (U - 1.4 - top) / (yl - 1.4 - top); } }
-    const dx = Math.abs(x - e.cx), edge = x < e.cx ? e.cx - e.l : e.r - e.cx, up = clamp((y - U + 5) / 4.5), lo = clamp((D + 2.5 - y) / 4), v = ez(Math.min(up, lo)), mx = (1 - ez((dx - 3.2) / (edge - 3.2))) * v, my = (1 - ez((dx - 4) / (edge - 2))) * v; x -= gx * mx; y -= gy * my;
+    const dx = Math.abs(x - e.cx), edge = x < e.cx ? e.cx - e.l : e.r - e.cx, my = gy * (1 - ez((dx - 4) / (edge - 2)));
+    /* the lower lid is a fixed line: nothing below it ever moves. The upper one follows the eye a little, and comes down to blink */
+    if (y < D || lid > 0) { const L = lid * n.side, top = U - 4.5, Y = U + my * .55 + (D + .4 - U - my * .55) * L;
+      if (y <= Y) { if (y > top) { const t = Y - y; y = t < 1.4 ? U - t : top + (y - top) * (U - 1.4 - top) / (Y - 1.4 - top); } }
+      /* and the eye turns behind them, whole, without being stretched */
+      else if (y < D) { x -= gx * (1 - ez((dx - 3.2) / (edge - 3.2))); const u = along(e.U, x), d = along(e.D, x); y = clamp((y - my - u) / (d - u), .04, .9) * (d - u) + u; } }
     const fx = x - .5, fy = y - .5, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, q = fy - iy; ED[i * 8 + 2] = ((B(ix, iy) * (1 - u) + B(ix + 1, iy) * u) * (1 - q) + (B(ix, iy + 1) * (1 - u) + B(ix + 1, iy + 1) * u) * q) / 255; ED[i * 8 + 3] = EYE.a[Math.floor(y) * w + Math.floor(x)] / 255 * PI; });
   return true; };
 /* she mostly looks at you. Now and then something on the page catches her eye: the menu, the text below, a corner */
@@ -553,7 +558,7 @@ $$('.mg').forEach(a => {
   /* a soft neon light behind the frame, in the one colour that rules its border */
   { const gl$ = document.createElement('span'); gl$.className = 'mg-g'; gl$.setAttribute('aria-hidden', 'true'); fr.prepend(gl$); let was = '';
     setInterval(() => { if (document.hidden || (LITE && performance.now() - moved$ < 200)) return; const b = box(fr); if (b.bottom < -80 || b.top > innerHeight + 80) return; const c = el.glow; if (c && c !== was) { was = c; gl$.style.setProperty('--c', c); } }, LITE ? 420 : 200); } const f2 = s => `0:${String(Math.floor(s)).padStart(2, '0')}`;
-  const face = () => { const on = !!el.want && !el.blocked; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.want && !el.blocked ? el.pause() : el.play(); face(); };
+  const face = () => { const on = el.active; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.active ? el.pause() : el.play(); face(); };
   pb.addEventListener('click', flip); fr.addEventListener('click', flip); $('.mg-r', a).addEventListener('click', () => { el.currentTime = 0; el.play(); face(); });
   $('.mg-x', a).addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : fr.requestFullscreen?.()); if (!document.fullscreenEnabled) $('.mg-x', a).hidden = true;
   rg.addEventListener('input', () => { hold = true; el.currentTime = rg.value / 1000 * (el.duration || 0); rg.style.setProperty('--k', rg.value / 1000); }); rg.addEventListener('change', () => { hold = false; });
@@ -578,7 +583,7 @@ const mailLine = () => {
 };
 const tickClock = () => { const p = reduce ? 1 : HQ, left = Math.round(3600 - 3540 * ez((p - .05) / .6)); const s = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (clock.textContent !== s) clock.textContent = s; };
 const frame = now => {
-  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; fdt = Math.min(.05, Math.max(.004, (now - lastF) / 1000)); fno++; if (fno > 20) { pace += (Math.min(60, now - lastF) - pace) * .03; window.SLOW = pace > 25; } lastF = now; sy = scrollY; if (!LITE || ep !== epWas) docH = document.documentElement.scrollHeight - innerHeight; room = docH - sy; { const p = heldNow(); HQ = Math.abs(p - HQ) > .0006 ? chase(HQ, p, 9) : p; if (HQ !== hqWas) { hqWas = HQ; tickClock(); } } T = now / 1000;
+  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; fdt = Math.min(.05, Math.max(.004, (now - lastF) / 1000)); fno++; if (fno > 20) { pace += (Math.min(60, now - lastF) - pace) * .03; window.SLOW = pace > 25; } lastF = now; sy = scrollY; if (!LITE || ep !== epWas) docH = document.documentElement.scrollHeight - innerHeight; room = docH - sy; { const p = heldNow(); if (!p && box(pin$).top > H * .12) HQ = 0; /* before it arrives the clock is already back at the full hour */ HQ = Math.abs(p - HQ) > .0006 ? chase(HQ, p, 9) : p; if (HQ !== hqWas) { hqWas = HQ; tickClock(); } } T = now / 1000;
   if (now - eye.last > 2600) { eye.tx = W * (.5 + .34 * Math.sin(T * .43)); eye.ty = H * (.42 + .26 * Math.sin(T * .61 + 1)); } tilt$.lean += (tilt$.to - tilt$.lean) * .1; eye.x += (eye.tx - eye.x) * .09; eye.y += (eye.ty - eye.y) * .09;
   if (!gl) return; measure(); carry(); wiped = 0; seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now); if (!wiped && wet) wipe(), wet = 0; else wet = wiped;
 };
