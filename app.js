@@ -173,7 +173,9 @@ void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 }
 const put = (x, y, a, l, r, g, b, e = 0) => { if (nb >= MAX) return; const o = nb++ * 8; buf[o + 7] = e; buf[o] = x; buf[o + 1] = y + MG; buf[o + 2] = a; buf[o + 3] = l; buf[o + 4] = r; buf[o + 5] = g; buf[o + 6] = b; };
-const flush = rad => { if (!nb) return; gl.uniform3f(uR, W, H + MG * 2, rad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, nb * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); nb = 0; };
+/* the field is wiped only when something is about to be painted, and left alone otherwise, so a film that is playing has the phone to itself */
+let wiped = 0, wet = 0; const wipe = () => { if (wiped) return; wiped = 1; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
+const flush = rad => { if (!nb) return; wipe(); gl.uniform3f(uR, W, H + MG * 2, rad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, nb * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); nb = 0; };
 /* the big crowds are worked out by the graphics chip: every needle is sent there once, and each frame only says where the page is */
 const FS = `#version 300 es
 precision highp float;in vec2 p;in vec3 k;in float L;in float Z;out vec4 o;
@@ -190,7 +192,7 @@ Z=e;L=max(N,Z);p=vec2(q.x*(L*.5+Z+1.),q.y*(Z+1.));float s=sin(A),o=cos(A);w+=vec
   return {
     load(data) { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); let o = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, w * 4, o * 4); gl.vertexAttribDivisor(i + 1, 1); o += n; }); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return { v, b, n: data.length / w }; },
     free(c) { if (c) { gl.deleteVertexArray(c.v); gl.deleteBuffer(c.b); } },
-    draw(c, vals) { if (!ok || !c) return; gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
+    draw(c, vals) { if (!ok || !c || !c.n) return; wipe(); gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
   };
 };
 const hash0 = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, HT = Float64Array.from({ length: 8192 }, (_, i) => hash0(i)), hash = i => i >= 0 && i < 8192 && (i | 0) === i ? HT[i] : hash0(i);
@@ -444,7 +446,7 @@ const universe = () => {
     pix.push([-dep, 0, x, y, w, h, ux, uy, uw, uh, a, s.s, msk, lm + (f.ap ? 2 : 0)]);
   }
   flush(2);
-  if (pix.length && qp) {
+  if (pix.length && qp) { wipe();
     pix.sort((a, b) => a[0] - b[0]);
     pix.forEach((p, i) => { for (let k = 0; k < 12; k++) qbuf[i * 12 + k] = p[k + 2]; }); gl.useProgram(qp); gl.bindVertexArray(qv); gl.bindBuffer(gl.ARRAY_BUFFER, qi); gl.bufferSubData(gl.ARRAY_BUFFER, 0, qbuf, 0, pix.length * 12); gl.uniform2f(qU.R, W, H); gl.uniform2f(qU.F, clamp((c - DIVE) / 1), sy); gl.uniform1i(qU.I, 0); gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, tex.a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pix.length);
@@ -525,14 +527,14 @@ $$('.mg').forEach(a => {
   /* a soft neon light behind the frame, in the one colour that rules its border */
   { const gl$ = document.createElement('span'); gl$.className = 'mg-g'; gl$.setAttribute('aria-hidden', 'true'); fr.prepend(gl$); let was = '';
     setInterval(() => { if (document.hidden || (LITE && performance.now() - moved$ < 200)) return; const b = box(fr); if (b.bottom < -80 || b.top > innerHeight + 80) return; const c = el.glow; if (c && c !== was) { was = c; gl$.style.setProperty('--c', c); } }, LITE ? 420 : 200); } const f2 = s => `0:${String(Math.floor(s)).padStart(2, '0')}`;
-  const face = () => { const on = !!el.want; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.want ? el.pause() : el.play(); face(); };
+  const face = () => { const on = !!el.want && !el.blocked; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.want && !el.blocked ? el.pause() : el.play(); face(); };
   pb.addEventListener('click', flip); fr.addEventListener('click', flip); $('.mg-r', a).addEventListener('click', () => { el.currentTime = 0; el.play(); face(); });
   $('.mg-x', a).addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : fr.requestFullscreen?.()); if (!document.fullscreenEnabled) $('.mg-x', a).hidden = true;
   rg.addEventListener('input', () => { hold = true; el.currentTime = rg.value / 1000 * (el.duration || 0); rg.style.setProperty('--k', rg.value / 1000); }); rg.addEventListener('change', () => { hold = false; });
-  setInterval(() => { face(); if (!el.duration || document.hidden) return; const q = el.currentTime / el.duration; if (!hold) { rg.value = q * 1000; rg.style.setProperty('--k', q); } tm.textContent = `${f2(el.currentTime)} / ${f2(el.duration)}`; }, 100); face();
+  setInterval(() => { face(); if (!el.duration || document.hidden || !(el.on || hold)) return; const q = el.currentTime / el.duration; if (!hold) { rg.value = q * 1000; rg.style.setProperty('--k', q); } const tx = `${f2(el.currentTime)} / ${f2(el.duration)}`; if (tm.textContent !== tx) tm.textContent = tx; }, 100); face();
 });
 
-let lastF = 0, docH = 0, hqWas = -1;
+let pace = 16, lastF = 0, docH = 0, hqWas = -1;
 /* the email: under the pointer its letters step up and its underline stands into needles, like a voice */
 const ml = $('#mail'), mlx = { on: 0, k: 0, x: 0, tx: 0, was: 0 };
 { const t = ml.textContent; ml.setAttribute('aria-label', t); ml.replaceChildren(...[...t].map(c => { const s = document.createElement('span'); s.textContent = c; s.setAttribute('aria-hidden', 'true'); return s; }));
@@ -550,9 +552,9 @@ const mailLine = () => {
 };
 const tickClock = () => { const p = reduce ? 1 : HQ, left = Math.round(3600 - 3540 * ez((p - .05) / .6)); const s = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (clock.textContent !== s) clock.textContent = s; };
 const frame = now => {
-  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; fdt = Math.min(.05, Math.max(.004, (now - lastF) / 1000)); fno++; lastF = now; sy = scrollY; if (!LITE || ep !== epWas) docH = document.documentElement.scrollHeight - innerHeight; room = docH - sy; { const p = heldNow(); HQ = Math.abs(p - HQ) > .0006 ? chase(HQ, p, 9) : p; if (HQ !== hqWas) { hqWas = HQ; tickClock(); } } T = now / 1000;
+  requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; fdt = Math.min(.05, Math.max(.004, (now - lastF) / 1000)); fno++; if (fno > 20) { pace += (Math.min(60, now - lastF) - pace) * .03; window.SLOW = pace > 25; } lastF = now; sy = scrollY; if (!LITE || ep !== epWas) docH = document.documentElement.scrollHeight - innerHeight; room = docH - sy; { const p = heldNow(); HQ = Math.abs(p - HQ) > .0006 ? chase(HQ, p, 9) : p; if (HQ !== hqWas) { hqWas = HQ; tickClock(); } } T = now / 1000;
   if (now - eye.last > 2600) { eye.tx = W * (.5 + .34 * Math.sin(T * .43)); eye.ty = H * (.42 + .26 * Math.sin(T * .61 + 1)); } tilt$.lean += (tilt$.to - tilt$.lean) * .1; eye.x += (eye.tx - eye.x) * .09; eye.y += (eye.ty - eye.y) * .09;
-  if (!gl) return; measure(); carry(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now);
+  if (!gl) return; measure(); carry(); wiped = 0; seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now); if (!wiped && wet) wipe(), wet = 0; else wet = wiped;
 };
 /* light of the films on the needles */
 const lens = new WeakMap();
@@ -581,14 +583,18 @@ vec2 c=floor(u+.5),v=abs((u-c)*G.zw);float g=ez((K.x-.42-h(c+3.)*.18)/.36);if(g>
 float a=clamp(.5-d*K.z,0.,1.);vec3 l=mix(texture(I,t).rgb,C.rgb,C.a);o=vec4(l*a,a);}`);
   gl.bindAttribLocation(P, 0, 'q'); gl.linkProgram(P); ['R', 'B', 'G', 'K', 'C', 'I'].forEach(u => { U[u] = gl.getUniformLocation(P, u); });
   const V = gl.createVertexArray(); gl.bindVertexArray(V); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-  return (tx, tint, r, w, h, g, m, s) => { gl.useProgram(P); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(U.I, 0); gl.uniform4f(U.R, W, H, MG, 0); gl.uniform4f(U.B, r.left, r.top, w, h); gl.uniform4f(U.G, GAP, GAP, g[0], g[1]); gl.uniform4f(U.K, m, s * .115, cv.width / W, 0); gl.uniform4f(U.C, ...(tint ? tint.map(v => v / 255) : [0, 0, 0]), tint ? 1 : 0); gl.bindVertexArray(V); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null); gl.useProgram(prg); };
+  return (tx, tint, r, w, h, g, m, s) => { wipe(); gl.useProgram(P); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(U.I, 0); gl.uniform4f(U.R, W, H, MG, 0); gl.uniform4f(U.B, r.left, r.top, w, h); gl.uniform4f(U.G, GAP, GAP, g[0], g[1]); gl.uniform4f(U.K, m, s * .115, cv.width / W, 0); gl.uniform4f(U.C, ...(tint ? tint.map(v => v / 255) : [0, 0, 0]), tint ? 1 : 0); gl.bindVertexArray(V); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null); gl.useProgram(prg); };
 })() : null;
 /* the picture a film will start on goes to the chip before its turn, the nearest first and one at a time, so nothing stops the scroll */
 let loading = 0;
 const stage = () => { if (loading || reduce || document.hidden) return; let win = null, near = 1e9;
-  for (const [el, o] of wv) { if ((o.tx && !o.old) || (o.u > 0 && life(o.u).fuse > 0) || el.dataset.tint) continue; const r = el.getBoundingClientRect(); if (!r.width) continue; const d = r.top > H ? r.top - H : r.bottom < 0 ? -r.bottom : 0; if (d > near) continue; const m = $('motion-piece', el), v = m ? m.v : $('video', el), still = m ? (m.live ? null : m.img) : $('.cov', el); if (!v || (still ? !(still.complete && still.naturalWidth) : !(v.readyState > 1 && v.paused))) continue; near = d; win = { o, r, v, still }; }
+  for (const [el, o] of wv) { if (o.bad || (o.tx && !o.old) || (o.u > 0 && life(o.u).fuse > 0) || el.dataset.tint) continue; const r = box(el); if (!r.width) continue; const d = r.top > H ? r.top - H : r.bottom < 0 ? -r.bottom : 0; if (d > near) continue; const m = $('motion-piece', el), v = m ? m.v : $('video', el), still = m ? (m.live ? null : m.img) : $('.cov', el); if (!v || (still ? !(still.complete && still.naturalWidth) : !(v.readyState > 1 && v.paused))) continue; near = d; win = { o, r, v, still }; }
   if (!win) return; { const { o, r, v, still } = win;
-  const q = Math.min(devicePixelRatio || 1, 1.6), w = Math.round(r.width * q), h = Math.round(r.height * q); loading = 1; createImageBitmap(still || v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(b => { if (o.u <= 0 || life(o.u).fuse <= 0) { if (o.tx) gl.deleteTexture(o.tx); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MAG_FILTER', 'LINEAR'], ['MIN_FILTER', 'LINEAR']].forEach(([a, c]) => gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${a}`], gl[c])); o.tx = t; o.old = 0; } b.close?.(); }).catch(() => { o.bad = 1; }).finally(() => { loading = 0; });
+  const q = Math.min(devicePixelRatio || 1, 1.6), w = Math.round(r.width * q), h = Math.round(r.height * q); const keep = b => { if (o.u > 0 && life(o.u).fuse > 0) return; if (o.tx) gl.deleteTexture(o.tx); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MAG_FILTER', 'LINEAR'], ['MIN_FILTER', 'LINEAR']].forEach(([a, c]) => gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${a}`], gl[c])); o.tx = t; o.old = 0; };
+  /* a film already seen hands over the frame it stopped at; a still is prepared aside. Neither can keep the rest waiting */
+  if (!still) { try { keep(v); } catch { o.bad = 1; } return; }
+  loading = 1; let gone = 0; const free = setTimeout(() => { gone = 1; o.bad = 1; loading = 0; }, 1500);
+  createImageBitmap(still, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(b => { if (!gone) keep(b); b.close?.(); }).catch(() => { o.bad = 1; }).finally(() => { clearTimeout(free); if (!gone) loading = 0; });
 } }; if (gl) setInterval(stage, 90);
 const findWork = () => { $$('.vs,.rframe,.mg-f').forEach(el => { if (el.closest('.pp')) return; let o = wv.get(el); if (!o) { o = { el, u: reduce ? 1 : 0, w: 0, h: 0 }; if (!reduce) { el.style.setProperty('--op', 0); hold(el, true); } wv.set(el, o); if (!el.dataset.tint) sample(el, performance.now()); } }); wv.forEach((o, el) => { if (!el.isConnected) { if (o.gb) WB.free(o.gb); if (o.tx) gl.deleteTexture(o.tx); wv.delete(el); } }); };
 let GAP = 26;
@@ -597,7 +603,7 @@ const weaves = now => { const dt = now - wLast; wLast = now; GAP = W < 760 ? 16 
   wv.forEach(o => {
     const el = o.el, r = box(el); if (!r.width && !reduce && o.u) { o.u = 0; el.style.setProperty('--op', 0); } if (!r.width || r.bottom < -40 || r.top > innerHeight + 40) return; const w = LITE ? Math.round(r.width) : el.offsetWidth, h = LITE ? Math.round(r.height) : el.offsetHeight, s = W < 760 ? 11 : 14;
     if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.g = [sx, sy]; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
-    { const u0 = o.u; let k = arrive(el, r); if (k > 0) { k = Math.min(k, u0 + fdt / .9); /* if the picture is not here yet the dots wait for it, instead of skipping the fusion */ const need = !el.dataset.tint && (!o.tx || o.old) && !o.bad; if (need && k > .54 && u0 <= .54) { o.late = (o.late || 0) + fdt; if (o.late < 2.5) k = Math.max(u0, .54); } else if (!need) o.late = 0; }
+    { const u0 = o.u; let k = arrive(el, r); if (k > 0) { k = Math.min(k, u0 + fdt / .9); /* if the picture is not here yet the dots wait for it, instead of skipping the fusion */ const need = !el.dataset.tint && (!o.tx || o.old) && !o.bad; if (need && k > .54 && u0 <= .54) { o.late = (o.late || 0) + fdt; if (o.late < (o.old ? .3 : 1.2)) k = Math.max(u0, .54); } else if (!need) o.late = 0; }
       o.u = k; if (o.u !== u0) { if (k >= 1) hold(el, false); else if (k <= 0) { hold(el, true); o.gd = false; }  const f = life(o.u).fuse, q = el.dataset.tint ? ez((o.u - .88) / .12) : o.tx ? (o.u >= .95 ? 1 : 0) : ez((f - .1) / .8); if (q !== o.q) { o.q = q; el.style.setProperty('--op', q); } } }
     const done = o.u >= 1 || o.u <= 0; if (done) { if (o.u >= 1) o.old = 1; o.late = 0; o.off = 1; return; } o.off = 0;
     const tint = el.dataset.tint, smp = tint || (o.gb && o.gd && o.gw === o.c) ? null : sample(el, now), D = smp && smp.d; if (!o.gb || o.gw !== o.c || (!o.gd && D)) { o.gw = o.c; strew(o, tint, D, smp); }

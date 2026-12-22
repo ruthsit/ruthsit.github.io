@@ -9,27 +9,32 @@ class MotionPiece extends HTMLElement {
   constructor() {
     super(); const r = this.attachShadow({ mode: 'open' });
     r.innerHTML = '<style>:host{display:block;position:relative;aspect-ratio:16/9;overflow:hidden;contain:content}video,img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}img{transition:opacity .2s linear}img.off{opacity:0}</style><video muted playsinline loop preload="none" disablepictureinpicture tabindex="-1"></video><img alt="">';
-    this.v = r.querySelector('video'); this.v.muted = true; this.img = r.querySelector('img'); this.want = true; this.on = false; this.to = null; this.held = false; this.live = false;
+    this.v = r.querySelector('video'); this.v.muted = true; this.img = r.querySelector('img'); this.want = true; this.on = false; this.to = null; this.held = false; this.live = false; this.blocked = false;
   }
   get id_() { return this.getAttribute('piece') }
   get glow() { const g = GLOW[this.id_], t = this.live ? this.currentTime : (AT[this.id_] + .5) / 60, i = Math.min(g.length / 6 - 1, Math.max(0, Math.floor(t * 5))) * 6; return '#' + g.slice(i, i + 6) }
   get duration() { return this.v.duration || FILM[this.id_][0] }
+  get from() { return (AT[this.id_] + .5) / 60 }
   get currentTime() { return this.to ?? this.v.currentTime }
   set currentTime(t) { this.user = true; this.to = Math.max(0, Math.min(+t || 0, this.duration - .03)); this.load(); this.seek() }
   /* one jump at a time, always to the latest place asked for */
-  seek() { const v = this.v; if (this.to === null || v.seeking || v.readyState < 1) return; if (Math.abs(v.currentTime - this.to) < .02) { this.to = null; if (this.user) this.show(); this.go(); return } v.currentTime = this.to }
+  seek() { const v = this.v; if (this.to === null || v.seeking || v.readyState < 1) return; if (Math.abs(v.currentTime - this.to) < .02 || (!v.paused && Math.abs(v.currentTime - this.to) < .25)) { this.to = null; this.show(); this.go(); return } v.currentTime = this.to }
   connectedCallback() {
     if (this.near) return; const p = this.id_; this.setAttribute('role', 'img'); this.style.background = FILM[p][1]; this.img.src = `posters/first/mg-${p}.jpg?2`;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) this.want = false;
-    const v = this.v; v.addEventListener('loadedmetadata', () => this.seek()); v.addEventListener('seeked', () => this.seek());
-    const show = this.show = () => { if (this.live || this.to !== null) return; this.live = true; this.img.classList.add('off') };
-    v.addEventListener('playing', () => { if (this.live) return; v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => requestAnimationFrame(show)) : v.addEventListener('timeupdate', show, { once: true }) });
+    const v = this.v; v.addEventListener('loadedmetadata', () => { if (this.to !== null) this.seek(); else if (!this.live) try { v.currentTime = this.from } catch {} }); v.addEventListener('seeked', () => this.seek());
+    this.show = () => { if (this.live || this.to !== null) return; this.live = true; this.img.classList.add('off') };
+    /* the film never waits for the jump: if a phone skips it, the film runs behind its still and shows itself when it gets to that same frame */
+    const there = t => this.user || t >= this.from - .03, look = () => { if (this.live || this.looking) return; this.looking = true; v.requestVideoFrameCallback((_, f) => { this.looking = false; there(f.mediaTime) ? requestAnimationFrame(this.show) : look() }) };
+    v.addEventListener('playing', () => { this.blocked = false; if (this.to !== null) this.seek(); if (v.requestVideoFrameCallback) look() }); v.addEventListener('timeupdate', () => { if (!this.live && !v.paused && v.currentTime > (this.user ? 0 : this.from + .25)) this.show() });
     this.near = new IntersectionObserver(e => { if (e[e.length - 1].isIntersecting) this.load() }, { rootMargin: '80% 0px' }); this.near.observe(this);
-    new IntersectionObserver(e => { this.on = e[e.length - 1].isIntersecting; this.go() }, { threshold: .15 }).observe(this); document.addEventListener('visibilitychange', () => this.go());
+    new IntersectionObserver(e => { this.on = e[e.length - 1].isIntersecting; clearInterval(this.watch); if (this.on) this.watch = setInterval(() => { if (!this.blocked && v.paused) this.go() }, 600); this.go() }, { threshold: .15 }).observe(this); document.addEventListener('visibilitychange', () => this.go());
+    /* a phone saving battery wants a touch before anything plays: the first one anywhere is enough */
+    document.addEventListener('touchend', e => { if (this.blocked && this.on && !e.target.closest?.('.mg-f,.mg-c')) this.play() }, { passive: true });
   }
-  load() { if (this.v.src) return; if (this.to === null) this.to = (AT[this.id_] + .5) / 60; this.v.preload = 'auto'; this.v.src = `media/motion/${innerWidth < 760 ? 'm/' : ''}${this.id_}.mp4` }
-  go() { const v = this.v; if (this.on && this.want && !this.held && !document.hidden) { this.load(); if (v.paused && (this.live || this.to === null)) v.play().catch(() => {}) } else if (!v.paused) v.pause() }
-  play() { this.want = true; this.go() }
+  load() { if (this.v.src) return; this.v.preload = 'auto'; this.v.src = `media/motion/${innerWidth < 760 ? (window.SLOW ? 's/' : 'm/') : ''}${this.id_}.mp4` }
+  go() { const v = this.v; if (this.on && this.want && !this.held && !document.hidden) { this.load(); if (v.paused) v.play().catch(e => { if (e.name === 'NotAllowedError') this.blocked = true }) } else if (!v.paused) v.pause() }
+  play() { this.want = true; this.blocked = false; this.go() }
   pause() { this.want = false; this.go() }
 }
 if (!customElements.get('motion-piece')) customElements.define('motion-piece', MotionPiece);
