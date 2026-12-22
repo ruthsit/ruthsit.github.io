@@ -56,12 +56,12 @@
 .pp{color:#e8e8ee;line-height:1.4;border-radius:0;border:0;background:#16191c}
 :root{--bg:#050607;--fg:#eef1f2;--dim:#9aa5ab;--line:#2a3136;--acc:#eef1f2;--pad:clamp(6vw,calc((100vw - (100svh - 96px)*1.6)/2),13vw);--gut:24px;--cw:calc(100vw - 2*var(--pad));--xl:calc(var(--cw)*.084);--xxl:calc(var(--cw)*.15);--rise:26svh;--sans:'Geologica',system-ui,sans-serif;--mono:ui-monospace,Menlo,monospace;--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box}html{background:var(--bg);overflow-x:clip}
-body{margin:0;font:300 18px/1.5 var(--sans);font-variation-settings:'SHRP' 100,'CRSV' 0;color:var(--fg);-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{margin:0;position:relative;font:300 18px/1.5 var(--sans);font-variation-settings:'SHRP' 100,'CRSV' 0;color:var(--fg);-webkit-font-smoothing:antialiased;overflow-x:clip}
 h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-weight:300;line-height:1.08;letter-spacing:-.035em;text-wrap:balance}h2{font-size:clamp(34px,4.6vw,76px)}b{font-weight:600}
 a{color:inherit}button{font:inherit;font-variation-settings:inherit;color:inherit;cursor:pointer;background:none;border:0}img,svg,canvas{display:block}
 :focus-visible{outline:2px solid var(--fg);outline-offset:4px}::selection{background:var(--fg);color:var(--bg)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#field{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}
+#fwrap{position:absolute;inset:0;overflow:hidden;overflow:clip;pointer-events:none;z-index:0}#field{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}
 main{position:relative;z-index:1;transition:opacity .28s}main.gone{opacity:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;background:var(--fg);color:var(--bg);font-weight:500;text-decoration:none;border-radius:2px;transition:letter-spacing .35s var(--ease),background .2s}
 .btn.alt{background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 1px #59646b}@media(hover:hover){.btn:hover{letter-spacing:.02em}}
@@ -190,8 +190,10 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
 
 
 .th-big{font-size:calc(var(--xxl)*.8)}.th-now{display:flex;align-items:baseline}.th-now>*{line-height:1.3;margin-top:0;margin-bottom:0;top:0}
+
+.view{touch-action:pan-y!important}.view,.view *{-webkit-user-select:none;user-select:none}.view .lanes{transition:none}.phd{left:0!important;will-change:transform}
 </style></head><body class="show">
-<canvas id="field" aria-hidden="true"></canvas>
+<div id="fwrap" aria-hidden="true"><canvas id="field"></canvas></div>
 <header id="top"><a href="#inicio" aria-label="Ruth, back to the start">Ruth</a><button id="menuBtn">Menu</button></header>
 <nav id="rail" aria-label="Sections"></nav>
 <div id="voice"><button id="mouth" aria-label="Cue, your guide. Ask about what’s on screen"><span class="mm" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Cue<span>, your guide</span></b></button><div id="line"><p aria-live="polite"></p></div></div>
@@ -250,5 +252,5 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
 <section id="contact" class="bye" data-s="mail"><p class="stay" id="stay"></p><h2>Shall we make the next one?</h2><div class="cta"><a id="mail" href="mailto:magaa.sitkewich@gmail.com">magaa.sitkewich@gmail.com</a><button id="copyMail">Copy email</button></div></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="face.js?v=9"></script><script src="data.js?v=3"></script><script src="content.js?v=20"></script><script src="edit.js?v=1"></script><script src="editor.js?v=20"></script><script src="motion/motion-portfolio.js"></script><script src="app.js?v=724"></script>
+<script src="face.js?v=9"></script><script src="data.js?v=3"></script><script src="content.js?v=20"></script><script src="edit.js?v=1"></script><script src="editor.js?v=22"></script><script src="motion/films.js?v=1"></script><script src="app.js?v=728"></script>
 </body></html>

@@ -141,14 +141,14 @@ $$('[data-auto]').forEach(b => { const wrap = b; new IntersectionObserver(es => 
 const offIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const v = $('video', e.target); if (v && !v.paused) v.pause(); } })); [...$$('.pair .vs,.psy .vs'), $('#thv')].forEach(x => offIO.observe(x));
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ez = x => (x = clamp(x), x * x * (3 - 2 * x)), VH = () => innerHeight;
-const wait = ms => new Promise(r => setTimeout(r, ms)), PI = Math.PI, coarse = matchMedia('(hover:none)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms)), PI = Math.PI, coarse = matchMedia('(hover:none)').matches, LITE = coarse || innerWidth < 760;
 const NAV = [['inicio', 'Start', ''], ['quien-soy', 'About me', ''], ['habilidades', 'Technical skills', 'Editing, writing, AI, research, strategy'], ['clips', 'Podcast clips', 'The Economist, Service95, Call Her Daddy, LADbible Stories', 'econ-1,s95-1,chd-1,psico-1'], ['news', 'The Economist', ''], ['books', 'Service95', ''], ['ent', 'Call Her Daddy', ''], ['psicologia', 'LADbible Stories', ''], ['cronicas', 'Long-form', 'La Polar, Banco Santander, Facebook', 'polar,santander,ia-video-final'], ['motion', 'Motion graphics', 'Roam, North, Apollo 11 and three more'], ['carruseles', 'Carousels', 'Brands and their audiences'], ['contact', 'Contact', '']];
 const SECS = $$('main>section,#cases>section'), CASEID = ['news', 'books', 'ent', 'psicologia'];
 $('#rail').innerHTML = NAV.map(n => `<a href="#${n[0]}" aria-label="${n[1]}"><span>${n[1]}</span></a>`).join('');
 $('#nav').innerHTML = NAV.filter(n => !CASEID.includes(n[0])).map(n => `<a href="#${n[0]}" data-peek="${n[3] || ''}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('');
 
 /* ================= needles: every element enters as standing needles that shrink into dots and fuse into solid white ================= */
-const cv = $('#field'), gl = reduce ? null : cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
+const cv = $('#field'), gl = reduce ? null : cv.getContext('webgl2', { alpha: true, antialias: !LITE, premultipliedAlpha: true });
 let W = 0, H = 0, S = 18, cur = 'inicio', burst = 0, T = 0, sy = 0;
 const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9e9 }, SM = () => innerWidth < 900;
 let prg, uR, vb; const MAX = 60000, buf = new Float32Array(MAX * 8); let nb = 0;
@@ -170,9 +170,21 @@ void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x
   l = gl.getAttribLocation(prg, 'e'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 1, gl.FLOAT, false, 32, 28); gl.vertexAttribDivisor(l, 1);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 }
-const put = (x, y, a, l, r, g, b, e = 0) => { if (nb >= MAX) return; const o = nb++ * 8; buf[o + 7] = e; buf[o] = x; buf[o + 1] = y; buf[o + 2] = a; buf[o + 3] = l; buf[o + 4] = r; buf[o + 5] = g; buf[o + 6] = b; };
-const flush = rad => { if (!nb) return; gl.uniform3f(uR, W, H, rad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, nb * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); nb = 0; };
-const hash = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+const put = (x, y, a, l, r, g, b, e = 0) => { if (nb >= MAX) return; const o = nb++ * 8; buf[o + 7] = e; buf[o] = x; buf[o + 1] = y + MG; buf[o + 2] = a; buf[o + 3] = l; buf[o + 4] = r; buf[o + 5] = g; buf[o + 6] = b; };
+const flush = rad => { if (!nb) return; gl.uniform3f(uR, W, H + MG * 2, rad); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, nb * 8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb); nb = 0; };
+const hash0 = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, HT = Float64Array.from({ length: 8192 }, (_, i) => hash0(i)), hash = i => i >= 0 && i < 8192 && (i | 0) === i ? HT[i] : hash0(i);
+/* where things are. On a phone every place is measured once, all together, and then only follows the scroll; asking the page again in every frame is what makes a finger drag feel heavy */
+let ep = 0, epWas = -1, spot = new WeakMap(), MG = 0;
+const live = b => b.bottom > -60 && b.top < H + 60;
+const box = e => {
+  if (!LITE) return e.getBoundingClientRect(); let o = spot.get(e);
+  if (!o || o.ep !== ep) { const b = e.getBoundingClientRect(); o = { ep, t: b.top + scrollY, h: b.height, w: b.width, l: b.left, pin: e !== pin$ && pin$.contains(e) }; spot.set(e, o); }
+  if (o.pin && live(box(pin$))) return e.getBoundingClientRect(); const top = o.t - sy; return { top, bottom: top + o.h, left: o.l, right: o.l + o.w, width: o.w, height: o.h };
+};
+const measure = () => { if (!LITE || ep === epWas) return; epWas = ep; units.forEach(u => { box(u.e); if (scene(u.e) && u.e.__r) box(u.e.__r); }); wv.forEach(o => box(o.el)); SECS.forEach(box); [pin$, face$, mgs].forEach(box); };
+/* the needles ride on the page itself, so between two frames they move with the finger. Only what the page holds still (the show, the hour) stays fixed to the screen */
+let ride = null; const field = on => { const M = LITE && on ? 150 : 0; if (M !== MG || !cv.width) { MG = M; const d = Math.min(devicePixelRatio || 1, 2); cv.style.height = M ? H + M * 2 + 'px' : ''; cv.width = W * d; cv.height = (H + M * 2) * d; gl && gl.viewport(0, 0, cv.width, cv.height); } };
+const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = p.top < 0 && p.bottom > H * .9, k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
 
 /* how far an element has come. It all happens at the entrance: 0 as its top edge crosses the bottom of the screen, 1 a short scroll later. From there on it is solid. */
 let room = 0; const born = performance.now();
@@ -182,8 +194,8 @@ const SCENE = '.me,.cut,.psy,.name,.kit,.fold,.mg-h,.mg,.reel,#theatre,.th-info,
 const scene = e => { if (e.__s === undefined) { const c = e.closest('.clip'); e.__s = c ? (e.tagName === 'FIGCAPTION' ? 'cap' : 'pair') : e.closest(SCENE) ? 'in' : ''; e.__r = c ? c.parentElement : e.closest('.fold') ? $('#skst') : e.closest(SCENE); } return e.__s; };
 const arrive = (e, b) => {
   const s = scene(e); if (!s) return come(b.top, b.height); const id = s === 'cap' ? e.__r.lastElementChild : e.__r; let k = seen.get(id); if (k !== undefined) return k;
-  if (s === 'cap') k = SM() ? null : come(Math.min(...$$('figcaption', e.__r).map(x => x.getBoundingClientRect().top)), H * .12);
-  else if (s === 'pair' && SM()) k = null; else { const q = e.__r.getBoundingClientRect(), pad = e.__r.matches('.car,.loop,.bye,#numero') ? parseFloat(getComputedStyle(e.__r).paddingTop) : 0; k = come(q.top + pad, e.__r.matches('.car') ? H * .3 : q.height - pad); }
+  if (s === 'cap') k = SM() ? null : come(Math.min(...$$('figcaption', e.__r).map(x => box(x).top)), H * .12);
+  else if (s === 'pair' && SM()) k = null; else { const R = e.__r, q = box(R); if (R.__w !== W) { R.__w = W; R.__p = R.matches('.car,.loop,.bye,#numero') ? parseFloat(getComputedStyle(R).paddingTop) : 0; } const pad = R.__p; k = come(q.top + pad, e.__r.matches('.car') ? H * .3 : q.height - pad); }
   if (k === null) return come(b.top, b.height); seen.set(id, k); return k;
 };
 /* the life of a needle: it stands for most of the way in, then quickly shrinks into a fine dot, and the dots melt together. They never get thicker. */
@@ -214,10 +226,10 @@ const glyphs = (w, h, draw, step, cap) => {
 };
 const rg = document.createRange();
 const textPts = e => {
-  const b = e.getBoundingClientRect(), cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), step = clamp(fs * .048, 1.9, 8), L = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n;
+  const b = e.getBoundingClientRect(), cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), step = clamp(fs * .048, LITE ? 2.3 : 1.9, 8), L = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n;
   while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`]); } }
   let font = '', asc = 0; const pad = fs * .3;
-  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad, y + pad + asc); }), step, 5200);
+  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad, y + pad + asc); }), step, LITE ? 3000 : 5200);
   for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p, step, w: b.width, h: b.height, col: lum(cs.color), from: null };
 };
 const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
@@ -228,9 +240,9 @@ const shape = u => {
 };
 let budget = 0;
 const letters = () => {
-  budget = 9; const hq = held();
+  const calm = performance.now() - moved$ > 140; budget = LITE ? 2 : 9; const hq = held();
   units.forEach(u => {
-    const b = u.e.getBoundingClientRect(); if (!b.width || b.top > H * 1.5 || b.bottom < -80) return;
+    const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (LITE && calm && !u.p && !u.plain && budget > 0 && b.top < H * 5) { budget--; u.p = shape(u); } return; }
     const k = u.q ? Math.min(arrive(u.e, b), clamp((hq - u.q) / .09 + (u.q < .1 ? 1 : 0))) : arrive(u.e, b), F = u.p && u.p.from, solid = F ? ez((k - .86) / .14) : life(k).fuse;
     if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; u.e.style.opacity = k >= 1 ? '' : solid; }
     if (u.plain) return; if (k >= 1 || k <= 0) { if (k < 1 && !u.p && budget > 0) { budget--; u.p = shape(u); } return; }
@@ -239,7 +251,7 @@ const letters = () => {
     for (let i = 0; i < n; i++) {
       const j = i * 4, z = hash(i + 1); let x = p[j], y = p[j + 1], main = p[j + 3];
       if (G) { const f = Math.floor(i * (G.length / 4) / n) * 4; main = G[f + 3]; x = G[f] + (x - G[f]) * move; y = G[f + 1] + (y - G[f + 1]) * move - Math.sin(move * PI) * (z - .5) * 70; }
-      const g = ez(up * 1.5 - z * .5), a = main ? g : dot; if (a < .02) continue; x += b.left; y += b.top; if (y < -20 || y > H + 20) continue;
+      const g = ez(up * 1.5 - z * .5), a = main ? g : dot; if (a < .02) continue; x += b.left; y += b.top; if (y < -20 - MG || y > H + 20 + MG) continue;
       const d = Math.hypot(x - eye.x, y - eye.y), lean = d < 170 ? (1 - d / 170) * .8 * Math.sign(x - eye.x) : 0, A = -PI / 2 + (Math.sin(T * .8 + x * .008) * .09 + lean) * (1 - dot);
       const rad = thin, v = a * (.7 + .3 * dot) * fade;
       put(x, y, A, main ? tall * g * (1 - dot) : 0, cr * v, cg * v, cb * v, rad / .62);
@@ -251,13 +263,13 @@ const letters = () => {
 /* ---------- the opening: her name, and the same needles becoming her face ---------- */
 let hx = [], GW = 0, NAME = []; const face$ = $('#face'), wave$ = $('#wave');
 const build = () => {
-  W = document.documentElement.clientWidth; H = Math.max(innerHeight, cv.offsetHeight || 0); S = W < 760 ? 8 : W < 1500 ? 15 : 18; const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; units.forEach(u => { u.p = null; }); if (!gl) return; gl.viewport(0, 0, cv.width, cv.height);
+  W = document.documentElement.clientWidth; MG = 0; ride = null; ep++; cv.style.height = cv.style.position = cv.style.transform = ''; H = Math.max(innerHeight, cv.offsetHeight || 0); S = W < 760 ? 8 : W < 1500 ? 15 : 18; const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; units.forEach(u => { u.p = null; }); if (!gl) return; gl.viewport(0, 0, cv.width, cv.height);
   const L = parseFloat(getComputedStyle($('#inicio')).paddingLeft), w = W - 2 * L, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; let f = 300; g.font = `900 ${f}px Geologica,sans-serif`; let m = g.measureText('RUTH'); f *= w / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft); g.font = `900 ${f}px Geologica,sans-serif`; m = g.measureText('RUTH'); const mid = H * .5, bh = Math.min(H * .56, m.actualBoundingBoxAscent * (W < 760 ? 1.9 : 1.25)), base = mid + bh / 2; g.setTransform(1, 0, 0, bh / m.actualBoundingBoxAscent, 0, 0); g.fillText('RUTH', L + m.actualBoundingBoxLeft, base * m.actualBoundingBoxAscent / bh); const d = g.getImageData(0, 0, W, H).data;
   const nx = Math.round(w / S), sx = w / nx; hx = []; NAME = []; for (let y = S / 2; y < H; y += S) for (let i = -Math.ceil(L / sx); i <= nx + Math.ceil(L / sx); i++) { const x = L + (i + .5) * sx, on = d[(Math.round(y) * W + clamp(Math.round(x), 0, W - 1)) * 4 + 3] > 110 ? 1 : 0; hx.push(x, y, on); if (on) NAME.push(x, y); }
 };
 const opening = () => {
   if (sy > H * 1.1) return; if (show.on) return universe(); const go = clamp(sy / (H * .5));
-  for (let i = 0, j = 0; i < hx.length; i += 3, j++) { const y = hx[i + 1] - sy; if (y < -20) continue; rest(j, go); if (rB < .015) continue; put(hx[i], y, rA, rL, rB * .93, rB * .95, rB * .96); }
+  for (let i = 0, j = 0; i < hx.length; i += 3, j++) { const y = hx[i + 1] - sy; if (y < -20 - MG) continue; rest(j, go); if (rB < .015) continue; put(hx[i], y, rA, rL, rB * .93, rB * .95, rB * .96); }
   flush(S * .115 + .5);
 };
 /* needle j once everything has settled: part of her name, or of the quiet field around it that looks at you */
@@ -361,13 +373,13 @@ const universe = () => {
 };
 const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = un(FACE.b), a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255; if (v < .05) continue; const c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i); P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
 const portrait = () => {
-  const r = face$.getBoundingClientRect(); if (r.bottom < -40 || r.top > H * 1.7 || !NAME.length || sy < 2) return;
+  const r = box(face$); if (r.bottom < -40 || r.top > H * 1.7 || !NAME.length || sy < 2) return;
   const h = r.height, w = h * FACE.c / FACE.r, cx = r.left + r.width / 2, cy = r.top + h / 2, cell = h / FACE.r, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34), g = clamp(sy / end), nN = NAME.length / 2, live = performance.now() - eye.last < 2600 ? 1 : .55;
   for (let i = 0; i < fc.length; i += 6) {
     const q = fc[i + 4], q2 = fc[i + 5], v = fc[i + 2], t = clamp((g - q * .34) / .6); if (t <= 0) continue; const e = t * t * (3 - 2 * t), out = 1 - e, s = Math.floor(q2 * nN) * 2;
     /* from a needle of RUTH to its place in the face */
     const X = cx + fc[i] * w, Y = cy + fc[i + 1] * h, bow = Math.sin(e * PI) * (q - .5) * W * .16; let x = NAME[s] + (q - .5) * S * .6 + (X - NAME[s] - (q - .5) * S * .6) * e + bow, y = NAME[s + 1] - sy + (Y - NAME[s + 1] + sy) * e, A = -PI / 2 + (fc[i + 3] + PI / 2 + (q2 > .5 ? PI : 0)) * e, L = (S * .5 * out + (.4 + .78 * v) * cell * 1.12 * e) , B = (.15 + 2.05 * Math.pow(v, 1.25)) * e + out * .34 * clamp(t * 6);
-    if (y < -20 || y > H + 20) continue; A += Math.sin(T * .9 + fc[i] * 5 + fc[i + 1] * 4) * .07;
+    if (y < -20 - MG || y > H + 20 + MG) continue; A += Math.sin(T * .9 + fc[i] * 5 + fc[i + 1] * 4) * .07;
     const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy), R = Math.max(90, h * .16); if (d < R) { const m = (1 - d / R) * live, m2 = m * m * (3 - 2 * m); let da = (Math.atan2(-dy, -dx) - A) % PI; if (da > PI / 2) da -= PI; else if (da < -PI / 2) da += PI; A += da * m2; const ps = m2 * cell * 2.4 / (d + 1); x += dx * ps; y += dy * ps; B += m2 * .16; }
     put(x, y, A, L, B * .95, B * .97, B);
   }
@@ -375,8 +387,8 @@ const portrait = () => {
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
-const pin$ = $('#hourpin'), held = () => { const b = pin$.getBoundingClientRect(); return clamp(-b.top / Math.max(1, b.height - H)); };
-const waveAt = () => { const r = wave$.getBoundingClientRect(); return [r, clamp((H - r.top) / (H * .3)), held()]; };
+const pin$ = $('#hourpin'), held = () => { const b = box(pin$); return clamp(-b.top / Math.max(1, b.height - H)); };
+const waveAt = () => { const r = box(wave$); return [r, clamp((H - r.top) / (H * .3)), held()]; };
 const wave = () => {
   const [r, f, p] = waveAt(); if (!r.height || r.top > H || r.bottom < 0 || !f) return; const s = W < 760 ? 7 : 12, n = Math.round(r.width / s), sx = r.width / n, mid = r.top + r.height / 2, run = ez(p / .4), out = ez((p - .3) / .34), zoom = ez((p - .72) / .2);
   for (let c = 0; c < n; c++) { const x = r.left + (c + .5) * sx, u = c / (1 + 5 * zoom), sh = u + run * 90, i0 = Math.floor(sh), fr = sh - i0, amp = q => (.22 + .78 * Math.abs(Math.sin(q * .11) * Math.cos(q * .043))) * (.25 + .75 * Math.abs(Math.sin(q * 1.7 + 2))), am = (amp(i0) * (1 - fr) + amp(i0 + 1) * fr) * (1 + .12 * Math.sin(T * 3 + c * .5) * zoom) * r.height / 2, keep = u / n < 1 / 6 ? 1 : 1 - clamp(out * 1.7 - (1 - u / n) * .7), m = Math.max(1, Math.round(am / s)); for (let j = -m; j <= m; j++) { const z = hash(c * 31 + j), t = clamp((f - z * .4) / .6), o = 1 - t * t * (3 - 2 * t); if (!t || !keep) continue; const v = (.5 + .5 * f) * t * (.12 + .88 * keep); put(x, mid + j * s * .96, -PI / 2, s * .96 * (1 - o) * keep, v * .93, v * .95, v * .96); } }
@@ -405,7 +417,7 @@ const mgBuild = (w, h) => {
 /* pull back, go, overshoot, settle */
 const back = t => { t = clamp(t); return t < .16 ? -.035 * Math.sin(t / .16 * PI) : 1 + 2.1 * Math.pow((t - .16) / .84 - 1, 3) + 1.1 * Math.pow((t - .16) / .84 - 1, 2); };
 const motion = now => {
-  const r = mgs.getBoundingClientRect(), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
+  const r = box(mgs), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
   const k = clamp((H - r.top) / (H * .4)); if (mg.to !== null) mg.p += (mg.to - mg.p) * Math.min(1, dt * 7); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= 7) { mg.p -= 7; if (mg.to !== null) mg.to -= 7; } if (mg.p < 0) { mg.p += 7; if (mg.to !== null) mg.to += 7; } mg.p = Math.min(mg.p, 6.9999);
   const i = Math.floor(mg.p), f = mg.p - i, m = clamp((f - .42) / .58), A = mg.S[i], B = mg.S[(i + 1) % 7], at = i + ez(m), near = Math.round(mg.p) % 7;
   /* the playhead stays put and the films slide under it, one after the other, round and round */
@@ -416,7 +428,7 @@ const motion = now => {
     const a = pos(m); let x = r.left + a[0], y = r.top + a[1], an = -PI / 2, s = A.s + (B.s - A.s) * m, L = s * .98 * up, R = s * .3;
     if (m > 0 && m < 1) { const b = pos(m - .035), vx = a[0] - b[0], vy = a[1] - b[1], v = Math.hypot(vx, vy); if (v > .6) { an = Math.atan2(vy, vx); L = Math.min(s * .8 + v * 1.1, 90); R *= clamp(1.1 - v / 160, .5, 1); } } else an += Math.sin(T * 1.6 + a[0] * .012 + a[1] * .02) * .22;
     const dx = x - eye.x, dy = y - eye.y, d = Math.hypot(dx, dy); if (live && d < 90) { const q = (1 - d / 90); x += dx / (d + 1) * q * 26; y += dy / (d + 1) * q * 26; an += q; }
-    if (y < -60 || y > H + 60) continue; const c = ez((m - z * .3) / .6), C = j => (A.p[o + j] + (B.p[o + j] - A.p[o + j]) * c) * up; put(x, y, an, L, C(2), C(3), C(4), Math.max(.9, R) / .62);
+    if (y < -60 - MG || y > H + 60 + MG) continue; const c = ez((m - z * .3) / .6), C = j => (A.p[o + j] + (B.p[o + j] - A.p[o + j]) * c) * up; put(x, y, an, L, C(2), C(3), C(4), Math.max(.9, R) / .62);
   }
   flush(2);
 };
@@ -427,13 +439,13 @@ const motion = now => {
   /* a name on the side comes to the middle; the one in the middle opens its film */
   KF.forEach((b, i) => { const d = () => ((i - Math.round(mg.p)) % 7 + 10) % 7 - 3; b.addEventListener('focus', () => { if (b.matches(':focus-visible')) goto(Math.round(mg.p) + d()); }); b.addEventListener('click', () => { if (moved) { moved = 0; return; } if (d()) goto(Math.round(mg.p) + d()); else if (i) go('mg-' + b.dataset.k); }); }); }
 
-/* the films: drawn live, so the controls talk to the drawing */
+/* the films */
 $$('.mg').forEach(a => {
   const el = $('motion-piece', a), pb = $('.mg-p', a), rg = $('input', a), tm = $('.mg-t', a), fr = $('.mg-f', a); let hold = false;
   /* a soft neon light behind the frame, in the one colour that rules its border */
   { const gl$ = document.createElement('span'), gc = document.createElement('canvas'), gx = gc.getContext('2d', { willReadFrequently: true }); gl$.className = 'mg-g'; gl$.setAttribute('aria-hidden', 'true'); fr.prepend(gl$); gc.width = 64; gc.height = 4; let was = '';
     const rim = (s, w, h) => { const e = Math.max(2, w * .003); gx.drawImage(s, 0, 0, w, e, 0, 0, 64, 1); gx.drawImage(s, 0, h - e, w, e, 0, 1, 64, 1); for (let n = 0; n < 32; n++) { gx.drawImage(s, 0, (n + .5) / 32 * h, e, e, n, 2, 1, 1); gx.drawImage(s, w - e, (n + .5) / 32 * h, e, e, n + 32, 2, 1, 1); } const d = gx.getImageData(0, 0, 64, 3).data, B = new Map(); for (let n = 0; n < d.length; n += 4) { const k = (d[n] >> 5) << 6 | (d[n + 1] >> 5) << 3 | d[n + 2] >> 5, b = B.get(k) || [0, 0, 0, 0]; b[0]++; b[1] += d[n]; b[2] += d[n + 1]; b[3] += d[n + 2]; B.set(k, b); } const b = [...B.values()].sort((a, c) => c[0] - a[0])[0], c = `rgb(${[1, 2, 3].map(n => Math.round(b[n] / b[0] / 4) * 4)})`; if (c !== was) { was = c; gl$.style.setProperty('--c', c); } };
-    setInterval(() => { const b = fr.getBoundingClientRect(); if (b.bottom < -80 || b.top > innerHeight + 80 || document.hidden || document.fullscreenElement) return; const R = el.shadowRoot, im = R && R.querySelector('img'), k = R && R.querySelector('canvas'); try { if (im && im.complete && im.naturalWidth && !im.classList.contains('off')) rim(im, im.naturalWidth, im.naturalHeight); else if (k) rim(k, k.width, k.height); } catch {} }, 180); } const f2 = s => `0:${String(Math.floor(s)).padStart(2, '0')}`;
+    setInterval(() => { if (LITE && performance.now() - moved$ < 300) return; const b = box(fr); if (b.bottom < -80 || b.top > innerHeight + 80 || document.hidden || document.fullscreenElement) return; const R = el.shadowRoot, im = R && R.querySelector('img'), k = R && R.querySelector('video'); try { if (im && im.complete && im.naturalWidth && !im.classList.contains('off')) rim(im, im.naturalWidth, im.naturalHeight); else if (k && k.readyState > 1) rim(k, k.videoWidth, k.videoHeight); } catch {} }, LITE ? 420 : 180); } const f2 = s => `0:${String(Math.floor(s)).padStart(2, '0')}`;
   const face = () => { const on = !!el.want; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.want ? el.pause() : el.play(); face(); };
   pb.addEventListener('click', flip); fr.addEventListener('click', flip); $('.mg-r', a).addEventListener('click', () => { el.currentTime = 0; el.play(); face(); });
   $('.mg-x', a).addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : fr.requestFullscreen?.()); if (!document.fullscreenEnabled) $('.mg-x', a).hidden = true;
@@ -460,11 +472,11 @@ const mailLine = () => {
 const frame = now => {
   requestAnimationFrame(frame); if (document.hidden || now - lastF < 7) return; lastF = now; sy = scrollY; room = document.documentElement.scrollHeight - innerHeight - sy; T = now / 1000;
   if (now - eye.last > 2600) { eye.tx = W * (.5 + .34 * Math.sin(T * .43)); eye.ty = H * (.42 + .26 * Math.sin(T * .61 + 1)); } tilt$.lean += (tilt$.to - tilt$.lean) * .1; eye.x += (eye.tx - eye.x) * .09; eye.y += (eye.ty - eye.y) * .09;
-  if (!gl) return; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now);
+  if (!gl) return; measure(); carry(); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); seen.clear(); opening(); portrait(); wave(); motion(now); mailLine(); letters(); weaves(now);
 };
 /* light of the films on the needles */
 const lens = new WeakMap();
-const sample = (el, now) => { if (el.classList.contains('mg-f')) { let o = lens.get(el); if (!o) { lens.set(el, o = { w: 32, h: 18, d: null }); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 32, 18); try { o.d = g.getImageData(0, 0, 32, 18).data; } catch {} }; im.src = $('motion-piece', el).shadowRoot?.querySelector('img')?.src || ''; } return o; } const v = el.tagName === 'VIDEO' ? el : $('video', el); if (!v) return null; let o = lens.get(v); if (!o) { const c = document.createElement('canvas'); const wide = el.offsetWidth > el.offsetHeight; c.width = wide ? 32 : 16; c.height = wide ? 18 : 28; o = { g: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height, t: 0, d: null }; lens.set(v, o); if (v.poster) { const im = new Image(); im.onload = () => { if (o.d) return; o.g.drawImage(im, 0, 0, o.w, o.h); try { o.d = o.g.getImageData(0, 0, o.w, o.h).data; } catch {} }; im.src = v.poster; } } if (now - o.t > (v.paused ? 900 : 90) && v.readyState > 1 && (v.currentTime > .05 || !v.poster)) { o.t = now; try { o.g.drawImage(v, 0, 0, o.w, o.h); o.d = o.g.getImageData(0, 0, o.w, o.h).data; } catch {} } return o; };
+const sample = (el, now) => { if (el.classList.contains('mg-f')) { let o = lens.get(el); if (!o) { lens.set(el, o = { w: 32, h: 18, d: null }); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 18; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 32, 18); try { o.d = g.getImageData(0, 0, 32, 18).data; } catch {} }; im.src = $('motion-piece', el).shadowRoot?.querySelector('img')?.src || ''; } return o; } const v = el.tagName === 'VIDEO' ? el : $('video', el); if (!v) return null; let o = lens.get(v); if (!o) { const c = document.createElement('canvas'); const wide = el.offsetWidth > el.offsetHeight; c.width = wide ? 32 : 16; c.height = wide ? 18 : 28; o = { g: c.getContext('2d', { willReadFrequently: true }), w: c.width, h: c.height, t: 0, d: null }; lens.set(v, o); if (v.poster) { const im = new Image(); im.onload = () => { if (o.d) return; o.g.drawImage(im, 0, 0, o.w, o.h); try { o.d = o.g.getImageData(0, 0, o.w, o.h).data; } catch {} }; im.src = v.poster; } } if (now - o.t > (v.paused || LITE ? 900 : 90) && v.readyState > 1 && (v.currentTime > .05 || !v.poster)) { o.t = now; try { o.g.drawImage(v, 0, 0, o.w, o.h); o.d = o.g.getImageData(0, 0, o.w, o.h).data; } catch {} } return o; };
 /* ---------- weaving: every piece of work opens out of the surface ---------- */
 const PAL = { morrow: [[255, 122, 69], [255, 200, 112], [106, 90, 156], [245, 239, 230]], ground: [[255, 79, 26], [242, 238, 229], [138, 132, 121], [255, 79, 26]] }, BASE = { morrow: [21, 19, 31], ground: [17, 17, 17] };
 const wv = new Map();
@@ -473,13 +485,13 @@ let GAP = 26;
 let wLast = 0;
 const weaves = now => { const dt = now - wLast; wLast = now; GAP = W < 760 ? 16 : 26;
   wv.forEach(o => {
-    const el = o.el, r = el.getBoundingClientRect(); if (!r.width && !reduce && o.u) { o.u = 0; el.style.setProperty('--op', 0); } if (!r.width || r.bottom < -40 || r.top > innerHeight + 40) return; const w = el.offsetWidth, h = el.offsetHeight, s = W < 760 ? 10 : 14;
-    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; const q = Math.min(devicePixelRatio || 1, 2); o.cv.width = (w + GAP * 2) * q; o.cv.height = (h + GAP * 2) * q; o.cv.style.cssText = `left:${-GAP}px;top:${-GAP}px;width:${w + GAP * 2}px;height:${h + GAP * 2}px`; o.q = q; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
-    { const k = arrive(el, r), u0 = o.u; o.u = k; if (o.u !== u0) { const q = life(o.u).fuse; el.style.setProperty('--op', q); el.style.setProperty('--bl', q < 1 ? `blur(${(s * 1.1 * (1 - q)).toFixed(1)}px)` : 'none'); } }
-    const g = o.g, tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; g.setTransform(o.q, 0, 0, o.q, 0, 0); g.clearRect(0, 0, w + GAP * 2, h + GAP * 2); if (o.u >= 1 || o.u <= 0) return;
+    const el = o.el, r = box(el); if (!r.width && !reduce && o.u) { o.u = 0; el.style.setProperty('--op', 0); } if (!r.width || r.bottom < -40 || r.top > innerHeight + 40) return; const w = LITE ? Math.round(r.width) : el.offsetWidth, h = LITE ? Math.round(r.height) : el.offsetHeight, s = W < 760 ? 11 : 14;
+    if (w !== o.w || h !== o.h) { o.w = w; o.h = h; o.off = 0; const q = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 2); o.cv.width = (w + GAP * 2) * q; o.cv.height = (h + GAP * 2) * q; o.cv.style.cssText = `left:${-GAP}px;top:${-GAP}px;width:${w + GAP * 2}px;height:${h + GAP * 2}px`; o.q = q; const nx = Math.round((w + GAP * 2) / s), ny = Math.round((h + GAP * 2) / s), sx = (w + GAP * 2) / nx, sy = (h + GAP * 2) / ny; o.c = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) * sx - GAP, y = (j + .5) * sy - GAP, z = Math.abs(Math.sin((i * 41 + j * 289) * 12.9898) * 43758.5453) % 1; o.c.push({ x, y, z, e: Math.min(x, y, w - x, h - y), d: clamp(Math.hypot(x - w / 2, y - h / 2) / Math.hypot(w, h) * 1.5 + z * .25) }); } }
+    { const k = arrive(el, r), u0 = o.u; o.u = k; if (o.u !== u0) { const q = life(o.u).fuse; el.style.setProperty('--op', q); if (!LITE) el.style.setProperty('--bl', q < 1 ? `blur(${(s * 1.1 * (1 - q)).toFixed(1)}px)` : 'none'); } }
+    const g = o.g, done = o.u >= 1 || o.u <= 0; if (done && o.off) return; if (done !== !!o.off) { o.off = done; o.cv.style.visibility = done ? 'hidden' : ''; } const tint = el.dataset.tint, smp = tint ? null : sample(el, now), D = smp && smp.d; g.setTransform(o.q, 0, 0, o.q, 0, 0); g.clearRect(0, 0, w + GAP * 2, h + GAP * 2); if (done) return;
     const { up, dot, fuse } = life(o.u); g.save(); g.beginPath(); g.rect(GAP, GAP, w, h); g.clip(); g.lineCap = 'round'; g.globalAlpha = 1 - ez((o.u - .82) / .18); g.lineWidth = s * .2;
     for (const c of o.c) {
-      if (c.e < -s / 2 || r.top + c.y > H + 20) continue; const q = ez(up * 1.5 - c.z * .5); if (q <= 0) continue; const l = s * .37 * q * (1 - dot) + .01, a = (Math.sin(T * .8 + c.x * .008) * .09) * (1 - dot), x = c.x + GAP, y = c.y + GAP;
+      if (c.e < -s / 2 || r.top + c.y > H + 20 + MG * 2) continue; const q = ez(up * 1.5 - c.z * .5); if (q <= 0) continue; const l = s * .37 * q * (1 - dot) + .01, a = (Math.sin(T * .8 + c.x * .008) * .09) * (1 - dot), x = c.x + GAP, y = c.y + GAP;
       if (D) { const i = (clamp(Math.floor(c.y / h * smp.h), 0, smp.h - 1) * smp.w + clamp(Math.floor(c.x / w * smp.w), 0, smp.w - 1)) * 4, e = 18 * (1 - fuse); g.strokeStyle = `rgb(${D[i] + e | 0},${D[i + 1] + e | 0},${D[i + 2] + e | 0})`; }
       else if (tint) { const P = PAL[tint][Math.floor(c.z * 4)], B = BASE[tint]; g.strokeStyle = `rgb(${P.map((v, n) => v + (B[n] - v) * fuse | 0)})`; } else g.strokeStyle = '#39434a';
       g.beginPath(); g.moveTo(x - Math.sin(a) * l, y - Math.cos(a) * l); g.lineTo(x + Math.sin(a) * l, y + Math.cos(a) * l); g.stroke();
@@ -487,7 +499,8 @@ const weaves = now => { const dt = now - wLast; wLast = now; GAP = W < 760 ? 16 
     g.restore();
   });
 };
-const gather = () => { findWork(); collect(); }; if (gl) { gather(); setInterval(() => { gather(); const t = $('.th-big'); if (t && !$('.ln', t)) lines(t); }, 300); }
+let moved$ = -9e9; addEventListener('scroll', () => { moved$ = performance.now(); }, { passive: true }); if (LITE) new ResizeObserver(() => { ep++; }).observe($('#main'));
+const gather = () => { if (LITE && performance.now() - moved$ < 200) return; ep++; findWork(); collect(); }; if (gl) { gather(); setInterval(() => { gather(); const t = $('.th-big'); if (t && !$('.ln', t)) lines(t); }, 300); }
 
 /* ================= the skills, in folders ================= */
 const skst = $('#skst'), fpan = $('#fpan'), folds = $$('.fold', skst); let openF = -1;
@@ -532,7 +545,7 @@ const TIPS = {
   psicologia: [[`${tap} a moment on the list to jump to it.`]],
   numero: [['Want to watch it?', ['La Polar', () => go('polar')]]],
   cronicas: [['Pick a film. Its chapters are under the picture.']],
-  motion: [['These aren’t videos. Your browser is drawing them right now.'], ['Slide across the timeline to scrub it.']],
+  motion: [[`${tap} the name in the middle to open its film.`], ['Slide across the timeline to scrub it.']],
   carruseles: [['Brands that would never share a client.'], [`${tap} a step under the reel to jump to it.`]],
   fuentes: [['This is why the work doesn’t age.', ['Contact', () => go('contact')]]],
   contact: [['One tap copies the email.', ['Copy it', () => $('#copyMail').click()]]],
@@ -559,11 +572,11 @@ const lines = e => {
   e.replaceChildren(...L.map((l, i) => { const s = document.createElement('span'); s.className = 'ln'; s.textContent = l.join(' ') + (i < L.length - 1 ? ' ' : ''); s.style.marginLeft = lead(e, l[0][0]) + 'px'; return s; }));
 };
 const align = () => { { const d = $('.digits'); d.style.fontSize = '200px'; const t = ink(d, '10,476'); d.style.fontSize = 200 * d.parentElement.clientWidth / (d.scrollWidth || t.width) + 'px'; const r = document.createRange(); r.selectNodeContents(d); const w = r.getBoundingClientRect().width, c = d.offsetWidth; d.style.fontSize = parseFloat(d.style.fontSize) * c / w * 1.0 + 'px'; } $$('#inicio h1,.loop h2,#clock,.digits').forEach(e => { const s = e.textContent.trim()[0]; if (s) e.style.marginLeft = lead(e, s) + 'px'; }); $$('.hd,.spk,.name h2,.big,.me .one,.me h2,.bye h2,.cut-hd h3,.reel-hd h3,.mg h3,.th-big').forEach(e => { if (!e.closest('.loop')) lines(e); }); };
-let ready = false, ly = scrollY, lt0 = performance.now(), fast = 0;
+let urlT = 0, ready = false, ly = scrollY, lt0 = performance.now(), fast = 0;
 const onScroll = () => {
-  const V = VH(), now = performance.now(), dy = scrollY - ly, dt = Math.max(16, now - lt0); ly = scrollY; lt0 = now; fast = Math.abs(dy) / dt * 1000 / V > 5 && !busy ? fast + dt : 0; if (fast > 700) say('fast', 'In a hurry? I can take you to the most watched one.', ['Take me', () => go('numero')], 1);
-  let s = SECS[0]; SECS.forEach(x => { if (x.getBoundingClientRect().top < V * .5) s = x; }); const r = s.getBoundingClientRect();  if (s.id !== cur || !ready) { if (ready && line.classList.contains('on') && now$ !== 'hi') hush(); cur = s.id; if (ready) history.replaceState(null, '', '#' + cur); const nav = cur === 'numero' ? 'cronicas' : cur === 'fuentes' ? 'carruseles' : cur; $$('#rail a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + nav)); if (cur === 'contact') recap(); const l = LINES[cur] && LINES[cur](); if (l && ready) { const at = cur; setTimeout(() => { if (cur === at) say('s-' + at, ...l); }, 500); } }
-  { const p = reduce ? 1 : waveAt()[2], left = Math.round(3600 - 3540 * ez((p - .05) / .6)); clock.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; }
+  sy = scrollY; const V = VH(), now = performance.now(), dy = scrollY - ly, dt = Math.max(16, now - lt0); ly = scrollY; lt0 = now; fast = Math.abs(dy) / dt * 1000 / V > 5 && !busy ? fast + dt : 0; if (fast > 700) say('fast', 'In a hurry? I can take you to the most watched one.', ['Take me', () => go('numero')], 1);
+  let s = SECS[0]; SECS.forEach(x => { if (box(x).top < V * .5) s = x; }); if (s.id !== cur || !ready) { if (ready && line.classList.contains('on') && now$ !== 'hi') hush(); cur = s.id; if (ready) { clearTimeout(urlT); urlT = setTimeout(() => history.replaceState(null, '', '#' + cur), LITE ? 260 : 0); } const nav = cur === 'numero' ? 'cronicas' : cur === 'fuentes' ? 'carruseles' : cur; $$('#rail a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + nav)); if (cur === 'contact') recap(); const l = LINES[cur] && LINES[cur](); if (l && ready) { const at = cur; setTimeout(() => { if (cur === at) say('s-' + at, ...l); }, 500); } }
+  { const p = reduce ? 1 : waveAt()[2], left = Math.round(3600 - 3540 * ez((p - .05) / .6)); const s = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; if (clock.textContent !== s) clock.textContent = s; }
 };
 let tick = 0; addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; onScroll(); }); }, { passive: true });
 
@@ -605,7 +618,7 @@ if (canTilt && !askTilt) startTilt();
 const tiltTip = () => { if (!canTilt || cur !== 'inicio' || (!askTilt && !tilt$.on)) return; askTilt ? say('tilt', 'My needles can follow your hand.', ['Turn on tilt', () => { startTilt(); }], 1) : say('tilt', 'Tilt your phone. The needles follow.', null, 1); };
 
 /* ================= start ================= */
-let lw = innerWidth, lh = innerHeight; addEventListener('resize', () => { if (innerWidth === lw && Math.abs(innerHeight - lh) < 120) return; lw = innerWidth; lh = innerHeight; align(); build(); seat(); if (show.on) raise(); onScroll(); });
+let lw = innerWidth, lh = innerHeight; addEventListener('resize', () => { if (innerWidth === lw && (coarse || Math.abs(innerHeight - lh) < 120)) return; lw = innerWidth; lh = innerHeight; align(); build(); seat(); if (show.on) raise(); onScroll(); });
 const first = location.hash.slice(1); history.scrollRestoration = 'manual';
 Promise.race([document.fonts.load('900 100px Geologica', 'RUTH10,476.3K'), wait(2500)]).then(() => { align(); build(); if (first && first !== 'inicio') land(first); else scrollTo(0, 0); onScroll(); ready = true; if (gl && hx.length && (!first || first === 'inicio')) { raise(); show.on = 1; } else document.body.classList.remove('show'); requestAnimationFrame(frame); if (first && first !== 'inicio') { const re = () => setTimeout(() => land(first), 60); document.readyState === 'complete' ? re() : addEventListener('load', re, { once: true }); } if (!show.on) setTimeout(() => say('hi', 'Hi, I’m Cue, your guide. Ruth designed me to show you around.', null, 1), 1300); $('#skip').addEventListener('click', wrapShow); addEventListener('keydown', e => { if (show.on && /^(Escape|Enter| )$/.test(e.key) && e.target === document.body) { e.preventDefault(); wrapShow(); } }); });
 if (!gl) $('#inicio').insertAdjacentHTML('afterbegin', '<p style="position:absolute;left:var(--pad);top:14vh;font-weight:800;font-size:24vw;line-height:1;letter-spacing:-.05em">RUTH</p>');

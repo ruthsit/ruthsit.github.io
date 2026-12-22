@@ -13,7 +13,7 @@ window.makeEditor = ({ $, $$, esc, tc, mmss, FPS, slot, pauseOthers, DATA }) => 
     let ruler = ''; for (let t = 0; t <= D; t += 1) ruler += `<i class="${t % 5 ? '' : 'm'}" style="left:${P(t)}"></i>${t % 5 === 0 ? `<span style="left:${P(t)}">${tc(t).slice(3, 8)}</span>` : ''}`;
     host.innerHTML = `
     <div class="pp">
-      <div class="mon"><div class="bar"><span>Program: Sequence 01</span><b data-tc>00:00:00:00</b></div><div class="vs r916" data-src="media/${k.src}.mp4" data-poster="posters/${k.src}.jpg"></div></div>
+      <div class="mon"><div class="bar"><span>Program: Sequence 01</span><b data-tc>00:00:00:00</b></div><div class="vs r916" data-src="media/seek/${k.src}.mp4" data-poster="posters/${k.src}.jpg"></div></div>
       <div class="seq">
         <div class="bar"><span>Sequence 01 · 1080×1920 · ${FPS} fps</span><span class="tool">Selection tool (V)</span><button class="zoom">Zoom to fit</button></div>
         <div class="tracks">
@@ -32,21 +32,21 @@ window.makeEditor = ({ $, $$, esc, tc, mmss, FPS, slot, pauseOthers, DATA }) => 
     </div>`;
     const v = slot($('.vs', host)), view = $('.view', host), lanes = $('.lanes', host), phd = $('.phd', host), tcEl = $('[data-tc]', host), cv = $('canvas', host);
     const v3l = $('.v3 .blk', host), raw = $('.raw', host), caps = $$('.cap', host), sgs = $$('.seg', host), ol = $('ol', host), cnt = $('.cnt', host), tool = $('.tool', host), hint = $('.hint', host);
-    let fit = false, last = -1, prevT = 0;
+    let fit = false, last = -1, prevT = 0, iw = 0, vw = 0, pan = 0, drag = false, want = null;
     const zoomBtn = $('.zoom', host);
     const setW = () => { lanes.style.width = fit ? '100%' : Math.max(100, D / 14 * 100) + '%'; draw(); };
     const draw = () => {
-      const w = cv.clientWidth, h = cv.clientHeight, r = devicePixelRatio || 1; if (!w) return;
+      iw = lanes.offsetWidth; vw = view.clientWidth; const w = cv.clientWidth, h = cv.clientHeight, r = Math.min(devicePixelRatio || 1, 2); if (!w) return;
       cv.width = w * r; cv.height = h * r; const g = cv.getContext('2d'); g.scale(r, r); g.fillStyle = '#7ee2a4';
       const n = d.wave.length; for (let x = 0; x < w; x++) { const a = d.wave[Math.floor(x / w * n)] || 0, hh = Math.max(1, a * (h - 6)); g.fillRect(x, (h - hh) / 2, 1, hh); }
     };
     new ResizeObserver(draw).observe(cv);
     zoomBtn.addEventListener('click', () => { fit = !fit; zoomBtn.textContent = fit ? 'Follow playhead' : 'Zoom to fit'; setW(); sync(); });
-    let flashT = 0;
+    raw.style.right = 0; let flashT = 0;
     const sync = () => {
-      const t = v.currentTime || 0;
-      phd.style.left = P(t); tcEl.textContent = tc(t);
-      raw.style.left = P(t); raw.style.width = P(D - t);
+      const t = want ?? (v.currentTime || 0);
+      phd.style.transform = `translateX(${t / D * iw}px)`; tcEl.textContent = tc(t);
+      raw.style.left = P(t);
       sgs.forEach(s => s.classList.toggle('on', +s.dataset.a < t || t === 0 && +s.dataset.a === 0));
       caps.forEach(c => { const a = +c.dataset.a, b = +c.dataset.b; c.classList.toggle('on', a <= t); c.classList.toggle('cur', a <= t && t < b); });
       if (E.cuts.some(c => prevT < c && c <= t && t - prevT < 1)) { flashT = performance.now(); phd.classList.add('flash'); tool.textContent = 'Razor tool (C)'; }
@@ -57,18 +57,23 @@ window.makeEditor = ({ $, $$, esc, tc, mmss, FPS, slot, pauseOthers, DATA }) => 
         last = n; cnt.textContent = `${n} edits`; hint.style.display = n ? 'none' : '';
         ol.innerHTML = done.slice(-6).map((e, i, a) => `<li class="${i === a.length - 1 ? 'new' : ''}"><span class="tc">${tc(e.t)}</span>${esc(e.h)}</li>`).join('');
       }
-      if (!fit) { const iw = lanes.offsetWidth, vw = view.clientWidth; const x = Math.min(Math.max(t / D * iw - vw * .35, 0), iw - vw); lanes.style.transform = `translateX(${-x}px)`; v3l.style.paddingLeft = x + 6 + 'px'; }
+      if (!fit) { /* the view follows the playhead, except while a hand holds it */ if (!drag && !rested) { const to = Math.min(Math.max(t / D * iw - vw * .35, 0), iw - vw); pan += (to - pan) * (v.paused || Math.abs(to - pan) < .5 ? 1 : .08); } const x = pan; lanes.style.transform = `translateX(${-x}px)`; v3l.style.paddingLeft = x + 6 + 'px'; }
       else { lanes.style.transform = ''; v3l.style.paddingLeft = ''; }
     };
     let raf = 0; const loop = () => { sync(); if (!v.paused) raf = requestAnimationFrame(loop); };
-    v.addEventListener('play', () => { cancelAnimationFrame(raf); loop(); });
-    v.addEventListener('seeked', sync); v.addEventListener('pause', sync); v.addEventListener('loadedmetadata', sync);
-    const seekTo = t => { prevT = 1e9; v.currentTime = Math.min(Math.max(t, 0), D - .05); sync(); };
-    let drag = false;
-    const at = e => { const r = lanes.getBoundingClientRect(); return (e.clientX - r.left) / r.width * D; };
-    view.addEventListener('pointerdown', e => { drag = true; view.setPointerCapture(e.pointerId); seekTo(at(e)); });
-    view.addEventListener('pointermove', e => { if (drag) seekTo(at(e)); });
-    view.addEventListener('pointerup', () => { drag = false; });
+    let rested = 0; v.addEventListener('play', () => { if (!drag) { rested = 0; want = null; } cancelAnimationFrame(raf); loop(); });
+    v.addEventListener('pause', sync); v.addEventListener('loadedmetadata', sync);
+    /* one jump at a time: the playhead goes with the hand, and the picture catches up with the latest place as soon as it can */
+    let going = 0; const chase = () => { if (want === null || going && performance.now() - going < 700) return; if (Math.abs(v.currentTime - want) < .012) { if (!drag) want = null; return; } going = performance.now(); v.currentTime = want; };
+    v.addEventListener('seeked', () => { going = 0; chase(); if (!drag && !v.seeking) sync(); });
+    let px = 0, was = false, mv = 0;
+    const place = () => { prevT = 1e9; want = Math.min(Math.max((px + (fit ? 0 : pan)) / iw * D, 0), D - .05); };
+    const hold = () => { if (!drag) return; /* near an edge the sequence slides by itself */ if (!fit) { const e = Math.min(vw * .14, 60), d = px > vw - e ? (px - vw + e) / e : px < e ? (px - e) / e : 0; if (d) pan = Math.min(Math.max(pan + Math.max(-1.5, Math.min(1.5, d)) * 7, 0), Math.max(0, iw - vw)); } place(); sync(); chase(); mv = requestAnimationFrame(hold); };
+    const seekTo = t => { rested = 1; want = Math.min(Math.max(t, 0), D - .05); prevT = 1e9; sync(); chase(); };
+    let left = 0; view.addEventListener('pointerdown', e => { if (e.button) return; left = view.getBoundingClientRect().left; px = e.clientX - left; drag = true; rested = 1; was = !v.paused; if (was) v.pause(); view.setPointerCapture(e.pointerId); if (v.readyState < 1) v.load(); cancelAnimationFrame(mv); hold(); });
+    view.addEventListener('pointermove', e => { if (drag) px = e.clientX - left; });
+    const drop = () => { if (!drag) return; drag = false; cancelAnimationFrame(mv); chase(); sync(); if (was) v.play().catch(() => {}); };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => view.addEventListener(n, drop));
     setW(); sync();
   };
 
