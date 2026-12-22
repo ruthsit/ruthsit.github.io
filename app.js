@@ -492,15 +492,12 @@ const peer = (gx, gy, lid) => {
     const fx = x - .5, fy = y - .5, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, q = fy - iy; ED[i * 8 + 2] = ((B(ix, iy) * (1 - u) + B(ix + 1, iy) * u) * (1 - q) + (B(ix, iy + 1) * (1 - u) + B(ix + 1, iy + 1) * u) * q) / 255; ED[i * 8 + 3] = EYE.a[Math.floor(y) * w + Math.floor(x)] / 255 * PI; });
   return true; };
 /* she mostly looks at you. Now and then something on the page catches her eye: the menu, the text below, a corner */
-const PLACES = [[0, -1.5], [2.3, -1], [.3, 1.4], [-2.3, .6], [2.2, .5], [-2.2, -.9]];
 const alive = on => { const E = EYE, r = Math.random;
-  if (!on) { E.tx = E.ty = 0; E.step = 0; E.next = T + 1.4; E.wink = T + .9; }
-  else if (T > E.next) { const ox = E.tx, oy = E.ty; if (E.step > 0) { E.step--; const p = PLACES[Math.floor(r() * PLACES.length)]; E.tx = p[0]; E.ty = p[1]; E.next = T + .7 + r() * 1.1; } else if (E.tx || E.ty) { E.tx = E.ty = 0; E.next = T + 2.6 + r() * 3; } else { E.step = r() < .55 ? 1 : 2; E.next = T; } if (Math.hypot(E.tx - ox, E.ty - oy) > 2.6 && r() < .6) E.wink = Math.min(E.wink, T); }
-  E.x = chase(E.x, E.tx, 19); E.y = chase(E.y, E.ty, 19);
+  if (!on) E.wink = T + .9;
   if (E.shut < 0 && T > E.wink) { E.shut = 0; E.twice = r() < .16 ? 1 : 0; }
   let k = 0; if (E.shut >= 0) { E.shut += fdt; const t = E.shut; k = t < .09 ? ez(t / .09) : t < .13 ? 1 : 1 - ez((t - .13) / .19); if (t >= .32) { E.shut = -1; E.wink = E.twice ? T + .12 : T + 2.4 + r() * 3.4; E.twice = 0; } }
-  /* looking down lowers the lid a little */
-  E.lid = Math.max(k, clamp(E.y / 1.5) * .07); if (peer(E.x, E.y, E.lid) && EG) FB.set(EG, ED); };
+  /* she looks straight ahead: only the lids move */
+  if (peer(0, 0, k) && EG) FB.set(EG, ED); };
 const portrait = () => {
   const r = box(face$), h = r.height, top0 = r.top + sy, end = Math.max(H * .3, top0 - H * .34); fg = chase(fg, clamp(sy / end), 11); if (r.bottom < -MG - 40 || r.top > H * 1.7 || !FG || fg < .002) return;
   const w = h * FACE.c / FACE.r, cell = h / FACE.r; alive(fg > .97); const at = { B: [W < 760 ? W / 2 - MIDX * w : r.left + r.width / 2, r.top + h / 2, w, h], G: [fg, cell, Math.max(cell * .285, .85), performance.now() - eye.last < 2600 ? 1 : .55] }; FB.draw(FG, at); FB.draw(EG, at);
