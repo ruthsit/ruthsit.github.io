@@ -202,13 +202,13 @@ let ep = 0, epWas = -1, spot = new WeakMap(), MG = 0;
 const live = b => b.bottom > -60 && b.top < H + 60;
 const box = e => {
   if (!LITE) return e.getBoundingClientRect(); let o = spot.get(e);
-  if (!o || o.ep !== ep) { const b = e.getBoundingClientRect(); o = { ep, t: b.top + scrollY, h: b.height, w: b.width, l: b.left, pin: e !== pin$ && pin$.contains(e) }; spot.set(e, o); }
+  if (!o || o.ep !== ep) { const b = e.getBoundingClientRect(); o = { ep, t: b.top + scrollY, h: b.height, w: b.width, l: b.left, pin: PINNED && e !== pin$ && pin$.contains(e) }; spot.set(e, o); }
   if (o.pin && live(box(pin$))) return e.getBoundingClientRect(); const top = o.t - sy; return { top, bottom: top + o.h, left: o.l, right: o.l + o.w, width: o.w, height: o.h };
 };
 const measure = () => { if (!LITE || ep === epWas) return; epWas = ep; units.forEach(u => { box(u.e); if (scene(u.e) && u.e.__r) box(u.e.__r); }); wv.forEach(o => box(o.el)); SECS.forEach(box); [pin$, face$, mgs].forEach(box); };
 /* the needles ride on the page itself, so between two frames they move with the finger. Only what the page holds still (the show, the hour) stays fixed to the screen */
 let ride = null; const field = on => { const M = LITE && on ? 150 : 0; if (M !== MG || !cv.width) { MG = M; const d = Math.min(devicePixelRatio || 1, 2); cv.style.height = M ? H + M * 2 + 'px' : ''; cv.width = W * d; cv.height = (H + M * 2) * d; gl && gl.viewport(0, 0, cv.width, cv.height); } };
-const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = p.top < 0 && p.bottom > H * .9, k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
+const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = PINNED && p.top < 0 && p.bottom > H * .9, k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
 
 /* how far an element has come. It all happens at the entrance: 0 as its top edge crosses the bottom of the screen, 1 a short scroll later. From there on it is solid. */
 /* and it takes its time: a fast flick of the thumb can throw a screen past in a moment, so every entrance runs by its own clock, never faster than this, and once it has begun it gets to the end */
@@ -245,23 +245,25 @@ const collect = () => {
 };
 const lum = s => (s.match(/[\d.]+/g) || [238, 241, 242]).slice(0, 3).map(v => v / 255);
 /* draw the element's own glyphs, then set points along every stroke: x, y, half the stroke's width, and whether a needle stands there (one in three; it breaks into three dots) */
+/* where the browser really puts a baseline, and where a letter really begins: asked to the page and to the ink, not to the font's own numbers, which every browser rounds its own way */
+const BASE$ = new Map(), basis = f => { const k = f.fontWeight + f.fontSize + f.fontFamily; if (!BASE$.has(k)) { const s = document.createElement('span'), i = document.createElement('i'); s.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;line-height:normal;font:${f.fontWeight} ${f.fontSize}/normal ${f.fontFamily}`; i.style.cssText = 'display:inline-block;width:0;height:0'; s.append('H', i); document.body.append(s); const R = document.createRange(); R.setStart(s.firstChild, 0); R.setEnd(s.firstChild, 1); BASE$.set(k, i.getBoundingClientRect().bottom - R.getBoundingClientRect().top); s.remove(); } return BASE$.get(k); };
 const glyphs = (w, h, draw, step, cap) => {
-  const c = document.createElement('canvas'), q = Math.max(1, Math.min(2, 5 / step)); c.width = Math.ceil(w * q) + 4; c.height = Math.ceil(h * q) + 4; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(q, 0, 0, q, 2, 2); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; draw(g);
+  const c = document.createElement('canvas'), q = step > 3 ? clamp(Math.sqrt(6e5 / (w * h)), 1.5, 3) : Math.max(1, Math.min(2, 5 / step)); c.width = Math.ceil(w * q) + 4; c.height = Math.ceil(h * q) + 4; const g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(q, 0, 0, q, 2, 2); g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; draw(g);
   const cw = c.width, ch = c.height, d = g.getImageData(0, 0, cw, ch).data, A = (x, y) => x < 0 || y < 0 || x >= cw || y >= ch ? 0 : d[(y * cw + x) * 4 + 3], out = [], st = step * q;
   let row = 0; for (let y = st / 2; y < ch; y += st, row++) { let col = 0; for (let x = st / 2; x < cw; x += st, col++) {
     const X = Math.round(x), Y = Math.round(y); let m = 0, mx = 0, my = 0; const hs = Math.max(1, Math.round(st / 2));
     for (let j = -hs; j <= hs; j++) for (let i = -hs; i <= hs; i++) { const v = A(X + i, Y + j); if (v > 90) { m += v; mx += i * v; my += j * v; } } if (m < 255 * hs) continue;
     const px = X + mx / m, py = Y + my / m; let t = 1; for (; t < st * .85; t += .5) { let ok = 1; for (let n = 0; n < 8 && ok; n++) if (A(Math.round(px + Math.cos(n * PI / 4) * t), Math.round(py + Math.sin(n * PI / 4) * t)) < 90) ok = 0; if (!ok) break; }
-    out.push((px - 2) / q, (py - 2) / q, t / q, (row + col * 2) % 3 === 1 ? 1 : 0);
+    out.push((px + .5 - 2) / q, (py + .5 - 2) / q, t / q, (row + col * 2) % 3 === 1 ? 1 : 0);
   } }
   if (out.length / 4 > cap) { const k = out.length / 4 / cap, o = []; for (let i = 0; i < cap; i++) { const j = Math.floor(i * k) * 4; o.push(out[j], out[j + 1], out[j + 2] * Math.sqrt(k), out[j + 3]); } return o; } return out;
 };
 const rg = document.createRange();
 const textPts = e => {
   const b = e.getBoundingClientRect(), cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), step = clamp(fs * .048, LITE ? 2.3 : 1.9, 8), L = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n;
-  while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`, /tabular|tnum/.test(f.fontVariantNumeric + f.fontFeatureSettings) ? r.width - (parseFloat(f.letterSpacing) || 0) : 0]); } }
+  while ((n = tw.nextNode())) { const s = n.data, f = getComputedStyle(n.parentElement); for (let i = 0; i < s.length; i++) { if (/\s/.test(s[i])) continue; rg.setStart(n, i); rg.setEnd(n, i + 1); const r = rg.getBoundingClientRect(); if (r.width) L.push([s[i], r.left - b.left, r.top - b.top, `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`, /tabular|tnum/.test(f.fontVariantNumeric + f.fontFeatureSettings) ? r.width : 0, f.letterSpacing, basis(f)]); } }
   let font = '', asc = 0; const pad = fs * .3;
-  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f, cell]) => { if (f !== font) { font = f; g.font = f; asc = g.measureText('H').fontBoundingBoxAscent; } g.fillText(c, x + pad + (cell ? (cell - g.measureText(c).width) / 2 : 0) /* figures of equal width sit in the middle of theirs */, y + pad + asc); }), step, LITE ? 3000 : 5200);
+  const p = glyphs(b.width + pad * 2, b.height + pad * 2, g => L.forEach(([c, x, y, f, cell, ls, base]) => { if (f !== font) { font = f; g.font = f; if ('letterSpacing' in g) g.letterSpacing = ls === 'normal' ? '0px' : ls; else if (cell) cell -= parseFloat(ls) || 0; asc = base; } g.fillText(c, x + pad + (cell ? (cell - g.measureText(c).width) / 2 : 0) /* figures of equal width sit in the middle of theirs */, y + pad + asc); }), step, LITE ? 3000 : 5200);
   for (let i = 0; i < p.length; i += 4) { p[i] -= pad; p[i + 1] -= pad; } return { p: p, step, fs, w: b.width, h: b.height, col: lum(cs.color), from: null };
 };
 const boxPts = e => { const b = e.getBoundingClientRect(), s = b.width < 90 ? 7 : 13, p = [], nx = Math.round(b.width / s), ny = Math.max(1, Math.round(b.height / s)), tab = e.classList.contains('fdr'); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + .5) / nx, y = (j + .5) / ny; if (tab && (y < .06 || (y < .16 && x > .42))) continue; p.push(x * b.width, y * b.height, s * .5, 1); } return { p, step: s, nx, ny, box: 1, w: b.width, h: b.height, col: [.42, .47, .5] }; };
@@ -308,7 +310,7 @@ const letters = () => {
 /* ---------- the opening: her name, and the same needles becoming her face ---------- */
 let hx = [], GW = 0, NAME = []; const face$ = $('#face'), wave$ = $('#wave');
 const build = () => {
-  W = document.documentElement.clientWidth; MG = 0; ride = null; ep++; cv.style.height = cv.style.position = cv.style.transform = ''; H = Math.max(innerHeight, cv.offsetHeight || 0); S = W < 760 ? 8 : W < 1500 ? 15 : 18; const dpr = Math.min(devicePixelRatio || 1, 2); cv.width = W * dpr; cv.height = H * dpr; units.forEach(u => { u.p = null; }); if (!gl) return; gl.viewport(0, 0, cv.width, cv.height);
+  W = document.documentElement.clientWidth; MG = 0; ride = null; ep++; cv.style.height = cv.style.position = cv.style.transform = ''; H = Math.max(innerHeight, cv.offsetHeight || 0); S = W < 760 ? 8 : W < 1500 ? 15 : 18; const dpr = Math.min(devicePixelRatio || 1, 2); cv.style.width = W + 'px'; cv.width = W * dpr; cv.height = H * dpr; units.forEach(u => { u.p = null; }); if (!gl) return; gl.viewport(0, 0, cv.width, cv.height);
   const L = parseFloat(getComputedStyle($('#inicio')).paddingLeft), w = W - 2 * L, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = H; let f = 300; g.font = `900 ${f}px Geologica,sans-serif`; let m = g.measureText('RUTH'); f *= w / (m.actualBoundingBoxRight + m.actualBoundingBoxLeft); g.font = `900 ${f}px Geologica,sans-serif`; m = g.measureText('RUTH'); const mid = H * .5, bh = Math.min(H * .56, m.actualBoundingBoxAscent * (W < 760 ? 1.9 : 1.25)), base = mid + bh / 2; g.setTransform(1, 0, 0, bh / m.actualBoundingBoxAscent, 0, 0); g.fillText('RUTH', L + m.actualBoundingBoxLeft, base * m.actualBoundingBoxAscent / bh); const d = g.getImageData(0, 0, W, H).data;
   const nx = Math.round(w / S), sx = w / nx; hx = []; NAME = []; for (let y = S / 2; y < H; y += S) for (let i = -Math.ceil(L / sx); i <= nx + Math.ceil(L / sx); i++) { const x = L + (i + .5) * sx, on = d[(Math.round(y) * W + clamp(Math.round(x), 0, W - 1)) * 4 + 3] > 110 ? 1 : 0; hx.push(x, y, on); if (on) NAME.push(x, y); }
   stock();
@@ -468,24 +470,29 @@ const universe = () => {
 /* her eyes are the same needles as the rest of her, but these can move: the lids and the opening are drawn in the grid of the portrait, column by column */
 const EYE = { n: [], was: '', b: null, a: null, x: 0, y: 0, tx: 0, ty: 0, lid: 0, shut: -1, twice: 0, next: 0, wink: 0, step: 0 };
 const EYES = [
-  { x0: 56, x1: 81, y0: 64, y1: 83, cx: 67.3, l: 59.5, r: 77.5, U: [[58, 77], [60, 75.8], [62, 74.2], [65, 73], [69, 73], [72, 73.8], [75, 74.8], [78, 75.6]], D: [[58, 77.2], [60, 77], [64, 77.7], [66, 77.5], [69, 76.9], [72, 76.1], [75, 76], [78, 76]] },
-  { x0: 89, x1: 115, y0: 61, y1: 80, cx: 99.9, l: 92.5, r: 110.5, U: [[92, 73.6], [94, 72.3], [97, 71], [100, 70], [104, 70], [106, 71.1], [108, 72], [111, 72.8]], D: [[92, 74.2], [95, 74.3], [98, 74.7], [103, 75], [105, 74.7], [108, 74], [111, 73.2]] }];
+  { x0: 56, x1: 81, y0: 64, y1: 83, cx: 67.3, ix: 67.4, iy: 75, R: 3.05, w: [71, 75], l: 59.5, r: 77.5, U: [[58, 77], [60, 75.8], [62, 74.2], [65, 73], [69, 73], [72, 73.8], [75, 74.8], [78, 75.6]], D: [[58, 77.2], [60, 77], [64, 77.7], [66, 77.5], [69, 76.9], [72, 76.1], [75, 76], [78, 76]] },
+  { x0: 89, x1: 115, y0: 61, y1: 80, cx: 99.9, ix: 99.8, iy: 72.3, R: 3.15, w: [104, 72], l: 92.5, r: 110.5, U: [[92, 73.6], [94, 72.3], [97, 71], [100, 70], [104, 70], [106, 71.1], [108, 72], [111, 72.8]], D: [[92, 74.2], [95, 74.3], [98, 74.7], [103, 75], [105, 74.7], [108, 74], [111, 73.2]] }];
 const along = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [a, c] = P[i - 1], [b, d] = P[i]; return c + (d - c) * (x - a) / (b - a); } return P[P.length - 1][1]; };
-const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = EYE.b = un(FACE.b), a = EYE.a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255, c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i), e = EYES.find(e => c >= e.x0 && c < e.x1 && r >= e.y0 && r < e.y1); if (e) { const x = c + .5, y = r + .5, out = Math.max(e.l - x, x - e.r, 0); EYE.n.push({ e, x, y, b: hash(i + .37), a: q, U: along(e.U, x), D: along(e.D, x), side: 1 - ez(out / 3) }); continue; } if (v < .05) continue; P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
+const fc = window.FACE && gl ? (() => { const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), b = EYE.b = un(FACE.b), a = EYE.a = un(FACE.a), P = []; for (let i = 0; i < b.length; i++) { const v = b[i] / 255, c = i % FACE.c, r = Math.floor(i / FACE.c), q = hash(i), e = EYES.find(e => c >= e.x0 && c < e.x1 && r >= e.y0 && r < e.y1); if (e) { const x = c + .5, y = r + .5, out = Math.max(e.l - x, x - e.r, 0); EYE.n.push({ e, x, y, b: hash(i + .37), a: q, U: along(e.U, x), D: along(e.D, x), wet: 0, side: 1 - ez(out / 3) }); continue; } if (v < .05) continue; P.push((c + .5) / FACE.c - .5, (r + .5) / FACE.r - .5, v, a[i] / 255 * PI, q, hash(i + .37)); } return P; })() : [];
 /* gx, gy: where she looks, in needles. lid: 0 open, 1 closed. Every needle asks which part of the open eye it has to show now */
 const peer = (gx, gy, lid) => {
   const key = gx.toFixed(2) + gy.toFixed(2) + lid.toFixed(2); if (key === EYE.was) return false; EYE.was = key; const w = FACE.c, B = (x, y) => EYE.b[y * w + x];
   EYE.n.forEach((n, i) => { const { e, U, D } = n; let x = n.x, y = n.y;
     const dx = Math.abs(x - e.cx), edge = x < e.cx ? e.cx - e.l : e.r - e.cx, my = gy * (1 - ez((dx - 4) / (edge - 2)));
+    let ball = 0, ix0 = 0, iy0 = 0;
     /* the lower lid is a fixed line: nothing below it ever moves. The upper one follows the eye a little, and comes down to blink */
     if (y < D || lid > 0) { const L = lid * n.side, top = U - 4.5, Y = U + my * .55 + (D + .4 - U - my * .55) * L;
       if (y <= Y) { if (y > top) { const t = Y - y; y = t < 1.4 ? U - t : top + (y - top) * (U - 1.4 - top) / (Y - 1.4 - top); } }
-      /* and the eye turns behind them, whole, without being stretched */
-      else if (y < D) { x -= gx * (1 - ez((dx - 3.2) / (edge - 3.2))); const u = along(e.U, x), d = along(e.D, x); y = clamp((y - my - u) / (d - u), .04, .9) * (d - u) + u; } }
+      /* and the iris slides behind them, whole and round, over the white of the eye */
+      else if (y < D) { ball = 1; ix0 = gx * .95; iy0 = gy * .95; } }
+    if (ball) { const sp = Math.hypot(ix0, iy0), mix = ez(sp / .7), px = x - ix0, py = y - iy0, u = along(e.U, px), d = along(e.D, px), R = e.R, far = Math.hypot(px - e.ix, (py - e.iy) * .96);
+      const at = (X, Y) => { const a = Math.floor(X - .5), b = Math.floor(Y - .5), p = X - .5 - a, q = Y - .5 - b; return ((B(a, b) * (1 - p) + B(a + 1, b) * p) * (1 - q) + (B(a, b + 1) * (1 - p) + B(a + 1, b + 1) * p) * q) / 255; };
+      const dark = far < R * .45 ? .02 : .1, disc = py > u + .4 && py < d - .7 ? at(px, py) : dark, shade = clamp((y - U) / 1.4, .35, 1), side = clamp(1.15 - Math.abs(x - e.cx) / (edge + .8), 0, 1), white = (.3 + .62 * ez(side * 2.2)) * shade, k = 1 - ez((far - R + .45) / .9);
+      ED[i * 8 + 2] = at(n.x, n.y) * (1 - mix) + (disc * k + white * (1 - k)) * mix; const s = mix > .5 && k < .5 ? e.w : null; ED[i * 8 + 3] = (s ? EYE.a[s[1] * w + s[0]] : EYE.a[Math.floor(mix > .5 ? py : y) * w + Math.floor(mix > .5 ? px : x)]) / 255 * PI; return; }
     const fx = x - .5, fy = y - .5, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, q = fy - iy; ED[i * 8 + 2] = ((B(ix, iy) * (1 - u) + B(ix + 1, iy) * u) * (1 - q) + (B(ix, iy + 1) * (1 - u) + B(ix + 1, iy + 1) * u) * q) / 255; ED[i * 8 + 3] = EYE.a[Math.floor(y) * w + Math.floor(x)] / 255 * PI; });
   return true; };
 /* she mostly looks at you. Now and then something on the page catches her eye: the menu, the text below, a corner */
-const PLACES = [[0, -1.6], [2.2, -1.1], [.3, 1.4], [-2.2, .7], [2.1, .6], [-2.1, -1]];
+const PLACES = [[0, -1.5], [2.3, -1], [.3, 1.4], [-2.3, .6], [2.2, .5], [-2.2, -.9]];
 const alive = on => { const E = EYE, r = Math.random;
   if (!on) { E.tx = E.ty = 0; E.step = 0; E.next = T + 1.4; E.wink = T + .9; }
   else if (T > E.next) { const ox = E.tx, oy = E.ty; if (E.step > 0) { E.step--; const p = PLACES[Math.floor(r() * PLACES.length)]; E.tx = p[0]; E.ty = p[1]; E.next = T + .7 + r() * 1.1; } else if (E.tx || E.ty) { E.tx = E.ty = 0; E.next = T + 2.6 + r() * 3; } else { E.step = r() < .55 ? 1 : 2; E.next = T; } if (Math.hypot(E.tx - ox, E.ty - oy) > 2.6 && r() < .6) E.wink = Math.min(E.wink, T); }
@@ -500,7 +507,9 @@ const portrait = () => {
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
-const pin$ = $('#hourpin'), heldNow = () => { const b = box(pin$); return clamp(-b.top / Math.max(1, b.height - H)); }; let HQ = 0; const held = () => HQ;
+const pin$ = $('#hourpin'), PINNED = innerWidth >= 760; if (!PINNED) document.documentElement.classList.add('free');
+/* on a phone nothing is held: once the sound is on screen it tells its story by itself, attached to the page like everything else */
+let told = 0; const heldNow = () => { const b = box(pin$); if (!PINNED) { if (b.top > H || (b.bottom < 0 && told >= 1)) told = 0; else if (told || (box(wave$).top < H * .8 && b.bottom > H * .3)) told = Math.min(1, told + fdt / 5.6); return told; } return clamp(-b.top / Math.max(1, b.height - H)); }; let HQ = 0; const held = () => HQ;
 const waveAt = () => { const r = box(wave$); return [r, glide('wave', clamp((H - r.top) / (H * .3)), r.top), held()]; };
 const wave = () => {
   const [r, f, p] = waveAt(); if (!r.height || r.top > H || r.bottom < 0 || !f) return; const s = W < 760 ? 7 : 12, n = Math.round(r.width / s), sx = r.width / n, mid = r.top + r.height / 2, run = ez(p / .4), out = ez((p - .3) / .34), zoom = ez((p - .72) / .2);
@@ -710,7 +719,8 @@ const recap = () => { const s = Math.round((Date.now() - t0) / 1000), n = played
 const clock = $('#clock');
 /* big letters carry air on their left: take it out so every line starts on the same margin */
 const ink = (() => { const g = document.createElement('canvas').getContext('2d'); return (e, s) => { const f = getComputedStyle(e); g.font = `${f.fontWeight} ${f.fontSize} ${f.fontFamily}`; return g.measureText(s); }; })();
-const lead = (e, s) => +(s === 't' ? parseFloat(getComputedStyle(e).fontSize) * .006 : ink(e, s).actualBoundingBoxLeft * .82).toFixed(2);
+const LEAD$ = new Map(), begin = (e, s) => { const f = getComputedStyle(e), k = s + f.fontWeight + f.fontFamily; if (!LEAD$.has(k)) { const c = document.createElement('canvas'); c.width = 320; c.height = 320; const g = c.getContext('2d', { willReadFrequently: true }); g.font = `${f.fontWeight} 200px ${f.fontFamily}`; g.fillText(s, 60, 230); const d = g.getImageData(0, 0, 320, 320).data; let x = 0; out: for (; x < 320; x++) for (let y = 0; y < 320; y++) if (d[(y * 320 + x) * 4 + 3] > 120) break out; LEAD$.set(k, x < 320 ? (60 - x) / 200 : 0); } return LEAD$.get(k) * parseFloat(f.fontSize); };
+const lead = (e, s) => +(s === 't' ? parseFloat(getComputedStyle(e).fontSize) * .006 : begin(e, s) * .82).toFixed(2);
 /* every line of a heading, not just the first, starts on the margin */
 const lines = e => {
   const txt = e.dataset.t || (e.dataset.t = e.textContent.trim()); e.textContent = txt; const n = e.firstChild; if (!n) return; const R = document.createRange(), L = []; let y = -1e9, at = 0;
@@ -768,4 +778,9 @@ const first = location.hash.slice(1); history.scrollRestoration = 'manual';
 Promise.race([document.fonts.load('900 100px Geologica', 'RUTH10,476.3K'), wait(2500)]).then(() => { align(); build(); if (first && first !== 'inicio') land(first); else scrollTo(0, 0); onScroll(); ready = true; if (gl && hx.length && (!first || first === 'inicio')) { raise(); show.on = 1; } else document.body.classList.remove('show'); requestAnimationFrame(frame); if (first && first !== 'inicio') { const re = () => setTimeout(() => land(first), 60); document.readyState === 'complete' ? re() : addEventListener('load', re, { once: true }); } if (!show.on) setTimeout(() => say('hi', 'Hi, I’m Cue, your guide. Ruth designed me to show you around.', null, 1), 1300); $('#skip').addEventListener('click', wrapShow); addEventListener('keydown', e => { if (show.on && /^(Escape|Enter| )$/.test(e.key) && e.target === document.body) { e.preventDefault(); wrapShow(); } }); });
 if (!gl) $('#inicio').insertAdjacentHTML('afterbegin', '<p style="position:absolute;left:var(--pad);top:14vh;font-weight:800;font-size:24vw;line-height:1;letter-spacing:-.05em">RUTH</p>');
 addEventListener('popstate', () => { const h = location.hash.slice(1); if (h && h !== cur) land(h); });
+
+/* a phone can only hold a few videos open: a clip that is far away gives its place, and comes back from its still */
+if (LITE) { const io = new IntersectionObserver(es => es.forEach(e => { const el = e.target, v = $('video', el); if (!v) return;
+  if (e.isIntersecting) { if (v.dataset.far) { v.src = v.dataset.far; delete v.dataset.far; const c = $('.cov', el); if (c) shown(v, () => c.remove()); } }
+  else if (v.src && v.paused && el.dataset.poster) { v.dataset.far = v.src; if (!$('.cov', el)) { const c = new Image(); c.className = 'cov'; c.alt = ''; c.src = el.dataset.poster; v.after(c); } v.removeAttribute('src'); v.load(); } }), { rootMargin: '120% 0px' }); $$('.pair .vs,.psy .vs').forEach(x => io.observe(x)); }
 }
