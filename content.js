@@ -4,7 +4,7 @@ window.CASES = [
     lede: 'AI is abstract until it’s your job. I look for the line that makes it personal, and I never cut it into a different meaning.',
     clips: [
       { src: 'econ-1', title: 'Elon Musk says your degree won’t beat AI', kicker: 'AI and jobs', why: '“AI and jobs” is a topic. “Your degree” is personal. It closes on tomatoes, so people have something to argue with.' },
-      { src: 'econ-2', title: 'Elon Musk on Claude: “the smartest model.” But…', kicker: 'AI rivals', why: 'Praising a rival is already a twist. The “But…” holds you until the catch.' }
+      { src: 'econ-2', title: 'Elon Musk mocks Claude’s boss', kicker: 'AI rivals', why: '“Mocks” promises a fight. It opens with praise, so you stay for the turn.' }
     ] },
   { id: 'books', tag: 'Books', show: 'Service95', guest: 'Patti Smith with Dua Lipa', acc: '#d8d2c4',
     lede: 'Readers don’t need speed. I leave the silences in and open on a true line that sounds wrong.',
