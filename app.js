@@ -178,19 +178,19 @@ const flush = rad => { if (!nb) return; gl.uniform3f(uR, W, H + MG * 2, rad); gl
 const FS = `#version 300 es
 precision highp float;in vec2 p;in vec3 k;in float L;in float Z;out vec4 o;
 void main(){float r=Z*.62;float h=max(L*.5-r,0.);float d=length(vec2(max(abs(p.x)-h,0.),p.y))-r;float a=1.-smoothstep(-.6,.5,d);float t=clamp(p.x/max(L,1.)+.5,0.,1.);float m=mix(1.,mix(.5,1.1,t*t),clamp(L/Z-1.6,0.,1.));o=vec4(k*m*a,a*clamp(max(k.r,max(k.g,k.b))*1.6,0.,1.));}`;
-const brush = (sizes, unis, body) => {
+const brush = (sizes, unis, body, even) => {
   if (!gl) return null; const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; }, P = gl.createProgram();
   gl.attachShader(P, sh(gl.VERTEX_SHADER, `#version 300 es
-in vec2 q;${sizes.map((n, i) => `in vec${n} a${i};`).join('')}uniform vec4 R;uniform vec4 E;${unis.map(u => `uniform vec4 ${u};`).join('')}out vec2 p;out vec3 k;out float L;out float Z;
+in vec2 q;${sizes.map((n, i) => `in ${n > 1 ? 'vec' + n : 'float'} a${i};`).join('')}uniform vec4 R;uniform vec4 E;${unis.map(u => `uniform vec4 ${u};`).join('')}out vec2 p;out vec3 k;out float L;out float Z;
 const float PI=3.14159265;float ez(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}float cl(float x){return clamp(x,0.,1.);}
 void main(){vec2 w=vec2(0.);float A=0.,N=0.,e=1.;vec3 c=vec3(0.);${body}
 if(max(c.r,max(c.g,c.b))<.012||w.y<-90.-R.z||w.y>R.y+R.z+90.){gl_Position=vec4(2.,2.,2.,1.);p=vec2(0.);k=c;L=1.;Z=1.;return;}
 Z=e;L=max(N,Z);p=vec2(q.x*(L*.5+Z+1.),q.y*(Z+1.));float s=sin(A),o=cos(A);w+=vec2(p.x*o-p.y*s,p.x*s+p.y*o);k=c;gl_Position=vec4(w.x/R.x*2.-1.,1.-(w.y+R.z)/(R.y+R.z*2.)*2.,0.,1.);}`));
-  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(P, 0, 'q'); sizes.forEach((_, i) => gl.bindAttribLocation(P, i + 1, 'a' + i)); gl.linkProgram(P); const U = {}; ['R', 'E', ...unis].forEach(u => { U[u] = gl.getUniformLocation(P, u); }); const w = sizes.reduce((a, b) => a + b);
+  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, even ? FS.replace('k*m*a', 'min(k,1.)*a') : FS)); gl.bindAttribLocation(P, 0, 'q'); sizes.forEach((_, i) => gl.bindAttribLocation(P, i + 1, 'a' + i)); gl.linkProgram(P); /* a brush that could not be prepared stays quiet */ const ok = gl.getProgramParameter(P, gl.LINK_STATUS), U = {}; ['R', 'E', ...unis].forEach(u => { U[u] = gl.getUniformLocation(P, u); }); const w = sizes.reduce((a, b) => a + b);
   return {
     load(data) { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); let o = 0; sizes.forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, w * 4, o * 4); gl.vertexAttribDivisor(i + 1, 1); o += n; }); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); return { v, b, n: data.length / w }; },
     free(c) { if (c) { gl.deleteVertexArray(c.v); gl.deleteBuffer(c.b); } },
-    draw(c, vals) { gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
+    draw(c, vals) { if (!ok || !c) return; gl.useProgram(P); gl.uniform4f(U.R, W, H, MG, S); gl.uniform4f(U.E, eye.x, eye.y, T, sy); for (const u in vals) gl.uniform4f(U[u], ...vals[u]); gl.bindVertexArray(c.v); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n); gl.bindVertexArray(null); gl.useProgram(prg); }
   };
 };
 const hash0 = i => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, HT = Float64Array.from({ length: 8192 }, (_, i) => hash0(i)), hash = i => i >= 0 && i < 8192 && (i | 0) === i ? HT[i] : hash0(i);
@@ -268,7 +268,7 @@ const shape = u => {
   if (LB && !o.from) { const n = o.p.length / 4, d = new Float32Array(o.p.length); for (let i = 0; i < n; i++) { const j = i * 4; d[j] = o.p[j]; d[j + 1] = o.p[j + 1]; d[j + 2] = o.p[j + 3]; d[j + 3] = hash(i + 1); } if (u.gpu) LB.free(u.gpu); u.gpu = n ? LB.load(d) : null; if (u.net) TB.free(u.net); u.net = null; if (!o.box && n && o.step < o.fs * .062) { const t = thread(o.p, o.step); if (t.length) u.net = TB.load(t); } o.p = null; }
   return o;
 };
-const TB = brush([4, 1], ['O', 'K', 'C'], `float g=ez(K.x*2.-a1*.7);if(g>0.){vec2 A0=a0.xy+O.xy,v=a0.zw-a0.xy;float l=length(v);w=A0+v*g*.5;A=atan(v.y,v.x);N=l*g+O.z*1.2;e=O.z*.78/.62;c=C.rgb*(1.12*K.z);}`);
+const TB = brush([4, 1], ['O', 'K', 'C'], `float g=ez(K.x*2.-a1*.7);if(g>0.){vec2 A0=a0.xy+O.xy,v=a0.zw-a0.xy;float l=length(v);w=A0+v*g*.5;A=atan(v.y,v.x);N=l*g+O.z*1.2;e=O.z*.78/.62;c=C.rgb*K.z;}`, true);
 const thread = (p, step) => { /* every dot and its neighbours to the right and below */
   const n = p.length / 4, G = new Map(), out = [], q = step, key = (x, y) => Math.floor(x / q) + 512 + (Math.floor(y / q) + 512) * 8192; for (let i = 0; i < n; i++) { const k = key(p[i * 4], p[i * 4 + 1]), c = G.get(k); c ? c.push(i) : G.set(k, [i]); }
   for (let i = 0; i < n; i++) { const x = p[i * 4], y = p[i * 4 + 1]; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const c = G.get(key(x + u * q, y + v * q)); if (c) for (const j of c) { if (j <= i) continue; const d = Math.hypot(p[j * 4] - x, p[j * 4 + 1] - y); if (d > .3 && d < step * 1.32) out.push(x, y, p[j * 4], p[j * 4 + 1], hash(i * 3 + j)); } } }
