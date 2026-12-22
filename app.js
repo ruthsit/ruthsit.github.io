@@ -202,13 +202,14 @@ let ep = 0, epWas = -1, spot = new WeakMap(), MG = 0;
 const live = b => b.bottom > -60 && b.top < H + 60;
 const box = e => {
   if (!LITE) return e.getBoundingClientRect(); let o = spot.get(e);
-  if (!o || o.ep !== ep) { const b = e.getBoundingClientRect(); o = { ep, t: b.top + scrollY, h: b.height, w: b.width, l: b.left, pin: PINNED && e !== pin$ && pin$.contains(e) }; spot.set(e, o); }
+  if (!o || o.ep !== ep) { const b = e.getBoundingClientRect(); o = { ep, t: b.top + scrollY, h: b.height, w: b.width, l: b.left, pin: e !== pin$ && pin$.contains(e) }; if (o.pin && LITE) o.off = b.top - hst$.getBoundingClientRect().top; spot.set(e, o); }
+  if (o.pin && LITE) { const top = stTop() + o.off; return { top, bottom: top + o.h, left: o.l, right: o.l + o.w, width: o.w, height: o.h }; }
   if (o.pin && live(box(pin$))) return e.getBoundingClientRect(); const top = o.t - sy; return { top, bottom: top + o.h, left: o.l, right: o.l + o.w, width: o.w, height: o.h };
 };
 const measure = () => { if (!LITE || ep === epWas) return; epWas = ep; units.forEach(u => { box(u.e); if (scene(u.e) && u.e.__r) box(u.e.__r); }); wv.forEach(o => box(o.el)); SECS.forEach(box); [pin$, face$, mgs].forEach(box); };
 /* the needles ride on the page itself, so between two frames they move with the finger. Only what the page holds still (the show, the hour) stays fixed to the screen */
 let ride = null; const field = on => { const M = LITE && on ? 150 : 0; if (M !== MG || !cv.width) { MG = M; const d = Math.min(devicePixelRatio || 1, 2); cv.style.height = M ? H + M * 2 + 'px' : ''; cv.width = W * d; cv.height = (H + M * 2) * d; gl && gl.viewport(0, 0, cv.width, cv.height); } };
-const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = PINNED && p.top < 0 && p.bottom > H * .9, k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
+const carry = () => { if (!LITE || show.on) { if (ride !== null) { ride = null; cv.style.position = cv.style.transform = ''; field(0); } return; } field(1); const p = box(pin$), stuck = p.top <= 0 && p.bottom >= hstH(), k = stuck ? -MG : sy - MG; if (ride === null || ride.stuck !== stuck) cv.style.position = stuck ? 'fixed' : 'absolute'; if (!ride || ride.k !== k) cv.style.transform = `translate3d(0,${k}px,0)`; ride = { stuck, k }; };
 
 /* how far an element has come. It all happens at the entrance: 0 as its top edge crosses the bottom of the screen, 1 a short scroll later. From there on it is solid. */
 /* and it takes its time: a fast flick of the thumb can throw a screen past in a moment, so every entrance runs by its own clock, never faster than this, and once it has begun it gets to the end */
@@ -504,11 +505,26 @@ const portrait = () => {
 };
 
 /* ---------- the hour, as sound: the page holds still while it plays, gets cut to one minute, and that minute opens up to fill the line ---------- */
-const pin$ = $('#hourpin'), PINNED = innerWidth >= 760; if (!PINNED) document.documentElement.classList.add('free');
-/* on a phone nothing is held: once the sound is on screen it tells its story by itself, attached to the page like everything else */
-let told = 0; const heldNow = () => { const b = box(pin$); if (!PINNED) { if (b.top > H || (b.bottom < 0 && told >= 1)) told = 0; else if (told || (box(wave$).top < H * .8 && b.bottom > H * .3)) told = Math.min(1, told + fdt / 5.6); return told; } return clamp(-b.top / Math.max(1, b.height - H)); }; let HQ = 0; const held = () => HQ;
+const pin$ = $('#hourpin'), hst$ = $('.hourst'), hstH = () => { if (hstH.ep !== ep) { hstH.ep = ep; hstH.v = hst$.offsetHeight; } return hstH.v; };
+/* on a phone, where the held screen sits is worked out, never read: while it is held it is exactly 0, so nothing on it can shake */
+const stTop = () => { const p = box(pin$); return p.top > 0 ? p.top : Math.min(0, p.bottom - hstH()); };
+const heldNow = () => { const b = box(pin$); return clamp(-b.top / Math.max(1, b.height - (LITE ? hstH() : H))); }; let HQ = 0; const held = () => HQ;
 const waveAt = () => { const r = box(wave$); return [r, glide('wave', clamp((H - r.top) / (H * .3)), r.top), held()]; };
-const wave = () => {
+/* on a phone the sound is drawn on a sheet of its own, inside the held screen: it cannot move apart from it */
+const ownC = LITE ? document.createElement('canvas') : null, ownG = ownC && ownC.getContext('2d'); if (ownC) { ownC.style.cssText = 'display:block;width:100%;height:100%'; wave$.append(ownC); }
+const waveOwn = () => {
+  const [r, f, p] = waveAt(); if (!r.height || r.top > H + 60 || r.bottom < -60) return; const d = Math.min(devicePixelRatio || 1, 2), cw = Math.round(r.width * d), ch = Math.round(r.height * d); if (ownC.width !== cw || ownC.height !== ch) { ownC.width = cw; ownC.height = ch; ownC.key = ''; }
+  const run = ez(p / .4), out = ez((p - .3) / .34), zoom = ez((p - .72) / .2), key = f + '|' + p + '|' + (zoom ? T : 0); if (ownC.key === key) return; ownC.key = key;
+  const s = 7, n = Math.round(r.width / s), sx = r.width / n, mid = r.height / 2, amp = q => (.22 + .78 * Math.abs(Math.sin(q * .11) * Math.cos(q * .043))) * (.25 + .75 * Math.abs(Math.sin(q * 1.7 + 2))), B = [];
+  /* the recording slides past sideways; every bar keeps its own height while it does */
+  const go = run * 48, i0 = Math.floor(go), fr = go - i0;
+  const bar = (x, c, am, a) => { const u = c / (1 + 5 * zoom) / n, keep = u < 1 / 6 ? 1 : 1 - clamp(out * 1.7 - (1 - u) * .7); if (keep <= 0) return; const half = Math.max(s, am), m = Math.ceil(half / s);
+    for (let j = -m; j <= m; j++) { const z = hash((Math.floor(c) + 1) * 31 + j), t = clamp((f - z * .4) / .6); if (!t) continue; const g = t * t * (3 - 2 * t), L = s * .96 * g * keep, v = Math.round((.5 + .5 * f) * t * (.12 + .88 * keep) * a * 16); if (v < 1) continue; const y = j * s * .96, h = Math.max(1.5, L) / 2, a0 = Math.max(-half, y - h), a1 = Math.min(half, y + h); if (a1 - a0 > .5) (B[v] ||= []).push(x - .75, mid + a0, a1 - a0); } };
+  if (zoom) for (let c = 0; c < n; c++) { const q = c / (1 + 5 * zoom) + 48, k = Math.floor(q), e = q - k; bar((c + .5) * sx, c, (amp(k) * (1 - e) + amp(k + 1) * e) * (1 + .12 * Math.sin(T * 3 + c * .5) * zoom) * mid * .88, 1); }
+  else for (let c = 0; c <= n; c++) { const at = c - fr; if (at > n - 1 + .999) continue; bar((at + .5) * sx, Math.max(0, at), amp(i0 + c) * mid * .88, clamp(Math.min(at + 1, n - at))); }
+  ownG.setTransform(d, 0, 0, d, 0, 0); ownG.clearRect(0, 0, r.width, r.height); B.forEach((a, v) => { ownG.fillStyle = `rgba(238,243,245,${v / 16})`; ownG.beginPath(); for (let i = 0; i < a.length; i += 3) ownG.rect(a[i], a[i + 1], 1.5, a[i + 2]); ownG.fill(); });
+};
+const wave = () => { if (ownC) return waveOwn();
   const [r, f, p] = waveAt(); if (!r.height || r.top > H || r.bottom < 0 || !f) return; const s = W < 760 ? 7 : 12, n = Math.round(r.width / s), sx = r.width / n, mid = r.top + r.height / 2, run = ez(p / .4), out = ez((p - .3) / .34), zoom = ez((p - .72) / .2);
   for (let c = 0; c < n; c++) { const x = r.left + (c + .5) * sx, u = c / (1 + 5 * zoom), sh = u + run * 90, i0 = Math.floor(sh), fr = sh - i0, amp = q => (.22 + .78 * Math.abs(Math.sin(q * .11) * Math.cos(q * .043))) * (.25 + .75 * Math.abs(Math.sin(q * 1.7 + 2))), am = (amp(i0) * (1 - fr) + amp(i0 + 1) * fr) * (1 + .12 * Math.sin(T * 3 + c * .5) * zoom) * r.height / 2, keep = u / n < 1 / 6 ? 1 : 1 - clamp(out * 1.7 - (1 - u / n) * .7), m = Math.max(1, Math.round(am / s)); for (let j = -m; j <= m; j++) { const z = hash(c * 31 + j), t = clamp((f - z * .4) / .6), o = 1 - t * t * (3 - 2 * t); if (!t || !keep) continue; const v = (.5 + .5 * f) * t * (.12 + .88 * keep); put(x, mid + j * s * .96, -PI / 2, s * .96 * (1 - o) * keep, v * .93, v * .95, v * .96); } }
   flush(W < 760 ? 1.1 : 1.7);
