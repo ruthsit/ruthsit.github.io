@@ -1,22 +1,28 @@
 /* Editable portfolio copy. One idea per line: if it can't be read in five seconds, it doesn't go here. */
 window.CASES = [
+  { id: 'ent', cut: 0, tag: 'Entertainment', show: 'Call Her Daddy', guest: 'Kim Kardashian', acc: '#ff5fa2',
+    lede: 'Everyone already has an opinion about Kim. I look for the moment she answers it.',
+    clips: [
+      { src: 'chd-2', title: 'Kim Kardashian on the Kardashian curse', kicker: 'Call Her Daddy', why: 'A myth the internet still argues about, and a host who pushes back on camera.' },
+      { src: 'chd-1', title: 'Kim Kardashian on ‘kidnapping’ her kids from Kanye West', kicker: 'Call Her Daddy', why: 'The quote marks say accusation, not fact. The clip is her side of it.' }
+    ] },
   { id: 'news', tag: 'News', show: 'The Economist', guest: 'Elon Musk', acc: '#e3120b',
     lede: 'AI is abstract until it’s your job. I look for the line that makes it personal, and I never cut it into a different meaning.',
     clips: [
       { src: 'econ-1', title: 'Elon Musk says your degree won’t beat AI', kicker: 'AI and jobs', why: '“AI and jobs” is a topic. “Your degree” is personal. It closes on tomatoes, so people have something to argue with.' },
       { src: 'econ-2', title: 'Elon Musk mocks Claude’s boss', kicker: 'AI rivals', why: '“Mocks” promises a fight. It opens with praise, so you stay for the turn.' }
     ] },
+  { id: 'sport', tag: 'Sport', show: 'Huberman Lab', guest: 'Tony Hawk', acc: '#5fd0c5',
+    lede: 'Everyone knows the tricks. I went for what they cost, and why he still can’t stop.',
+    clips: [
+      { src: 'hawk-1', title: 'Tony Hawk on the skaters who partied their skills away', kicker: 'Huberman Lab', why: 'Advice about discipline can sound like a lecture. So the clip ends on him at 55, still skating for a living, and the advice proves itself.' },
+      { src: 'hawk-2', title: 'Tony Hawk on the talk with his wife after breaking his femur', kicker: 'Huberman Lab', why: 'The story could end at the broken femur. I let it run to the talk with his wife, because by then you understand them both.' }
+    ] },
   { id: 'books', tag: 'Books', show: 'Service95', guest: 'Patti Smith with Dua Lipa', acc: '#d8d2c4',
     lede: 'Readers don’t need speed. I leave the silences in and open on a true line that sounds wrong.',
     clips: [
       { src: 's95-1', title: 'Patti Smith didn’t pray for her ex-lover to live.', kicker: 'Service95', why: 'You expect the opposite, so you stay for the reason. It’s about loss, and it takes its time.' },
       { src: 's95-2', title: 'Patti Smith told Dua Lipa she loved having tuberculosis.', kicker: 'Service95', why: 'It sounds absurd until she explains it: a sick kid gets to read.' }
-    ] },
-  { id: 'ent', tag: 'Entertainment', show: 'Call Her Daddy', guest: 'Kim Kardashian', acc: '#ff5fa2',
-    lede: 'Everyone already has an opinion about Kim. I look for the moment she answers it.',
-    clips: [
-      { src: 'chd-1', title: 'Kim Kardashian on ‘kidnapping’ her kids from Kanye West', kicker: 'Call Her Daddy', why: 'The quote marks say accusation, not fact. The clip is her side of it.' },
-      { src: 'chd-2', title: 'Kim Kardashian on the Kardashian curse', kicker: 'Call Her Daddy', why: 'A myth the internet still argues about, and a host who pushes back on camera.' }
     ] }
 ];
 

@@ -37,14 +37,14 @@ const SKILLS = [
 ];
 const FBACK = '<svg class="fdr-b" viewBox="0 0 200 160" aria-hidden="true"><defs><linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfdae1" stop-opacity=".3"/><stop offset=".35" stop-color="#aebac3" stop-opacity=".14"/><stop offset="1" stop-color="#aebac3" stop-opacity=".08"/></linearGradient><linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".4" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs><path fill="url(#fb)" stroke="url(#fr)" stroke-width="1.4" d="M0 24V20Q0 6 14 6H60Q67 6 72 10.500L80 17.500Q84.500 21 91 21H186Q200 21 200 35V144.500A19 15.500 0 0 1 181 160H19A19 15.500 0 0 1 0 144.500Z"/></svg>';
 $('#skst').innerHTML = SKILLS.map((s, i) => `<button class="fold" aria-expanded="false" aria-controls="fpan"><span class="fdr" aria-hidden="true">${FBACK}<i class="fdr-p"></i><i class="fdr-p"></i><i class="fdr-p"></i><i class="fdr-f"></i></span><span class="ft">${esc(s.k)}</span><span class="fc">${s.rows.length + (s.tools ? s.tools.length : 0)} items</span></button>`).join('') + '<div id="fpan" role="region" aria-label="Inside the folder" inert><div class="fin"></div></div>';
-const BEFORE = { news: 'Watch the first three seconds. That’s where people leave.', books: 'Now slow down. This one needs silence.', ent: 'You already have an opinion about this one. Good.' };
-const ACC = { news: '#ff5a4d', books: '#e6dcc4', ent: '#ff8fbd' };
+const BEFORE = { sport: 'You don’t need to skate to feel this one.', news: 'Watch the first three seconds. That’s where people leave.', books: 'Now slow down. This one needs silence.', ent: 'You already have an opinion about this one. Good.' };
+const ACC = { sport: '#5fd0c5', news: '#ff5a4d', books: '#e6dcc4', ent: '#ff8fbd' };
 $('#cases').innerHTML = CASES.map(c => `
 <section class="case" id="${c.id}" data-s="point" style="--acc:${ACC[c.id]}">
   <p class="spk">${BEFORE[c.id]}</p>
-  <div class="name"><p class="show">${esc(c.show)}</p><h2>${esc(c.guest)}</h2><p class="role">Selection, edit and titles.</p><p class="lede">${esc(c.lede)}</p></div>
+  <div class="name"><p class="show">${esc(c.show)}</p><h2>${esc(c.guest)}</h2><p class="role">Selection, edit and ${c.id === 'sport' ? 'captions' : 'titles'}.</p><p class="lede">${esc(c.lede)}</p></div>
   <div class="pair">${c.clips.map(k => `<figure class="clip"><div class="vs r916" data-f data-auto data-src="media/${k.src}.mp4" data-poster="posters/first/${k.src}.jpg?2" data-label="${esc(k.title)}"></div><figcaption>${esc(k.why)}</figcaption></figure>`).join('')}</div>
-  <div class="cut"><div class="cut-hd"><h3>The edit in Premiere Pro</h3><div class="sw" role="group" aria-label="Choose a clip">${c.clips.map((k, i) => `<button>Clip ${i + 1}</button>`).join('')}</div></div><div data-pp></div></div>
+  ${c.cut === undefined ? '' : '<div class="cut"><div class="cut-hd"><h3>The edit in Premiere Pro</h3></div><div data-pp></div></div>'}
 </section>`).join('');
 $('#loop').innerHTML = window.LOOP.map(l => `<div><b>${esc(l.k)}</b><p>${esc(l.t)}</p></div>`).join('');
 
@@ -138,14 +138,14 @@ loadFrames(); addEventListener('resize', loadFrames);
 $$('[data-reel]').forEach(b => b.addEventListener('click', () => { const f = [...b.closest('.reel').querySelectorAll('iframe')].find(x => getComputedStyle(x).display !== 'none'); if (f) f.src = f.dataset.src + '&r=' + Date.now(); }));
 addEventListener('message', e => { if (e.data && e.data.type === 'morrow-reel-height') $$('.rframe iframe').forEach(f => { if (f.contentWindow === e.source && e.data.h > 50) { f.style.height = e.data.h + 'px'; f.style.aspectRatio = 'auto'; } }); });
 
-CASES.forEach(c => { const sec = $('#' + c.id); $$('.sw button', sec).forEach((b, i) => b.addEventListener('click', () => showClip(sec, c, i))); showClip(sec, c, 0); ppIO.observe($('[data-pp]', sec)); });
+CASES.filter(c => c.cut !== undefined).forEach(c => { const sec = $('#' + c.id); showClip(sec, c, c.cut); ppIO.observe($('[data-pp]', sec)); });
 $$('[data-auto]').forEach(b => { const wrap = b; new IntersectionObserver(es => { const v = $('video', wrap); if (!v) return; if (es[0].isIntersecting) { if (![...vids].some(o => !o.paused && !o.muted)) { if (wrap.classList.contains('auto')) start(v); else wrap.autoStart(); } } else { v.due = 0; if (wrap.classList.contains('auto')) v.pause(); } }, { threshold: .6 }).observe(wrap); });
 const offIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const v = $('video', e.target); if (v && !v.paused) v.pause(); } })); [...$$('.pair .vs,.psy .vs'), $('#thv')].forEach(x => offIO.observe(x));
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ez = x => (x = clamp(x), x * x * (3 - 2 * x)), VH = () => innerHeight;
 const wait = ms => new Promise(r => setTimeout(r, ms)), PI = Math.PI, coarse = matchMedia('(hover:none)').matches, LITE = coarse || innerWidth < 760;
-const NAV = [['inicio', 'Start', ''], ['quien-soy', 'About me', ''], ['habilidades', 'Technical skills', 'Editing, design, writing, AI, strategy'], ['clips', 'Podcast clips', 'The Economist, Service95, Call Her Daddy, LADbible Stories', 'econ-1,s95-1,chd-1,psico-1'], ['news', 'The Economist', ''], ['books', 'Service95', ''], ['ent', 'Call Her Daddy', ''], ['psicologia', 'LADbible Stories', ''], ['cronicas', 'Long-form', 'La Polar, Banco Santander, Facebook', 'polar,santander,ia-video-final'], ['motion', 'Motion graphics', 'Deploy Data, Roam, Apollo 11 and more'], ['carruseles', 'Carousels', 'Brands and their audiences'], ['contact', 'Contact', '']];
-const SECS = $$('main>section,#cases>section'), CASEID = ['news', 'books', 'ent', 'psicologia'];
+const NAV = [['inicio', 'Start', ''], ['quien-soy', 'About me', ''], ['habilidades', 'Technical skills', 'Editing, design, writing, AI, strategy'], ['clips', 'Podcast clips', 'Call Her Daddy, The Economist, Huberman Lab, Service95, LADbible Stories', 'chd-2,econ-1,hawk-1,s95-1,psico-1'], ['ent', 'Call Her Daddy', ''], ['news', 'The Economist', ''], ['sport', 'Huberman Lab', ''], ['books', 'Service95', ''], ['psicologia', 'LADbible Stories', ''], ['cronicas', 'Long-form', 'La Polar, Banco Santander, Facebook', 'polar,santander,ia-video-final'], ['motion', 'Motion graphics', 'Deploy Data, Roam, Apollo 11 and more'], ['carruseles', 'Carousels', 'Brands and their audiences'], ['contact', 'Contact', '']];
+const SECS = $$('main>section,#cases>section'), CASEID = ['ent', 'news', 'sport', 'books', 'psicologia'];
 $('#rail').innerHTML = NAV.map(n => `<a href="#${n[0]}" aria-label="${n[1]}"><span>${n[1]}</span></a>`).join('');
 $('#nav').innerHTML = NAV.filter(n => !CASEID.includes(n[0])).map(n => `<a href="#${n[0]}" data-peek="${n[3] || ''}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('');
 
@@ -713,10 +713,11 @@ const TIPS = {
   inicio: [['Short on time? Start with the most watched film.', ['Take me', () => go('numero')]], [`${tap} any underlined word and I’ll take you there.`]],
   'quien-soy': [[coarse ? 'Touch the portrait. It follows you.' : 'Move your cursor over the portrait. It follows you.']],
   habilidades: [['Open a folder to see what’s inside.', ['Open one', () => { if (openF < 0) setFold(0); }]]],
-  clips: [['Keep scrolling and the hour gets cut down.'], ['Want to skip to the clips?', ['Show me', () => go('news')]]],
-  news: [['Scroll down for the real cut list, in Premiere.'], ['Next one is slower.', ['Service95', () => go('books')]]],
-  books: [['Scroll down for the real cut list, in Premiere.'], ['Next one has opinions.', ['Call Her Daddy', () => go('ent')]]],
-  ent: [['Scroll down for the real cut list, in Premiere.'], ['Next one is darker.', ['LADbible Stories', () => go('psicologia')]]],
+  clips: [['Keep scrolling and the hour gets cut down.'], ['Want to skip to the clips?', ['Show me', () => go('ent')]]],
+  ent: [['Scroll down for the real cut list, in Premiere.'], ['Next one is about your job.', ['The Economist', () => go('news')]]],
+  news: [['Next one is about getting back up.', ['Huberman Lab', () => go('sport')]]],
+  sport: [['Next one is slower.', ['Service95', () => go('books')]]],
+  books: [['Next one is darker.', ['LADbible Stories', () => go('psicologia')]]],
   psicologia: [[`${tap} a moment on the list to jump to it.`]],
   numero: [['Want to watch it?', ['La Polar', () => go('polar')]]],
   cronicas: [['Pick a film. Its chapters are under the picture.']],
