@@ -531,7 +531,7 @@ const wave = () => { if (ownC) return waveOwn();
 };
 
 /* ================= motion graphics: one mass of needles acts out every film, along a timeline you can scrub ================= */
-const mgs = $('#mgstage'), mgt = $('#mgline'), KF = $$('[data-k]', mgt), MN = KF.length, mg = { p: 0, to: null, S: null, w: 0, h: 0, last: 0, on: -1 };
+const mgs = $('#mgstage'), mgt = $('#mgline'), KF = $$('[data-k]', mgt), MN = KF.length, mg = { p: 0, to: null, S: null, w: 0, h: 0, last: 0, on: -1, v: 0, drag: 0 };
 const mgDraw = [
   (g, w, h) => { g.font = '900 200px Geologica,sans-serif'; let m = g.measureText('MOTION'); const tw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, k = w / tw, sy = Math.min(h * .72 / m.actualBoundingBoxAscent, k * 1.5); g.setTransform(k, 0, 0, sy, 0, 0); g.fillStyle = '#eef1f2'; g.fillText('MOTION', m.actualBoundingBoxLeft, (h / 2) / sy + m.actualBoundingBoxAscent / 2); },
   (g, x, h) => { const R = (c, X, Y, w, e, r) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + X * h, Y * h, w * h, e * h, r * h); g.fill(); }; R('#2f3fd0', -.17, .66, .34, .27, .09); R('#4a5cf0', -.36, .05, .72, .57, .17); R('#6b7dff', -.3, .08, .6, .16, .08); R('#2a37b8', -.41, .25, .06, .17, .03); R('#2a37b8', .35, .25, .06, .17, .03); R('#fff', -.17, .24, .085, .2, .042); R('#fff', .085, .24, .085, .2, .042); R('#fff', -.09, .72, .18, .13, .03); R('#4a5cf0', -.062, .78, .03, .045, .012); R('#4a5cf0', -.016, .745, .03, .08, .012); R('#4a5cf0', .03, .765, .03, .06, .012); R('#eef1ff', -.29, .7, .1, .1, .05); R('#eef1ff', .19, .7, .1, .1, .05); R('#1c2694', -.15, .925, .12, .06, .03); R('#1c2694', .03, .925, .12, .06, .03); },
@@ -551,12 +551,15 @@ const mgBuild = (w, h) => {
     P.sort((a, b) => a[5] - b[5]); const out = new Float32Array(N * 5); for (let n = 0; n < N; n++) { const v = P[Math.min(P.length - 1, Math.floor(n * P.length / N))]; if (v) out.set(v.slice(0, 5), n * 5); } return { p: out, s };
   });
 };
+/* by hand, the way from one film to the next is walked at an even pace: no rush at the start, no waiting either */
+const mgU = () => { const i = Math.floor(mg.p); return i + clamp((mg.p - i - .42) / .58); }, mgP = u => { const i = Math.floor(u), m = u - i; return m < 1e-4 ? i : i + .42 + .58 * m; };
+const mgWalk = dt => { const u = mgU(), d = mg.to - u, a = Math.abs(d), top = mg.drag ? Math.min(2.2, a * 8) : Math.min(1.5, .8 * Math.max(1, a)); mg.v += (Math.sign(d) * top - mg.v) * Math.min(1, dt * 7); const s = mg.v * dt; if (a < .002 || (Math.sign(s) === Math.sign(d) && Math.abs(s) >= a)) { mg.p = mgP(mg.to); if (!mg.drag) mg.v = 0; } else mg.p = mgP(u + s); };
 /* pull back, go, overshoot, settle */
 const back = t => { t = clamp(t); return t < .16 ? -.035 * Math.sin(t / .16 * PI) : 1 + 2.1 * Math.pow((t - .16) / .84 - 1, 3) + 1.1 * Math.pow((t - .16) / .84 - 1, 2); };
 const motion = now => {
   const r = box(mgs), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
-  const k = glide('mg', clamp((H - r.top) / (H * .4)), r.top); if (mg.to !== null) mg.p += (mg.to - mg.p) * Math.min(1, dt * 7); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= MN) { mg.p -= MN; if (mg.to !== null) mg.to -= MN; } if (mg.p < 0) { mg.p += MN; if (mg.to !== null) mg.to += MN; } mg.p = Math.min(mg.p, MN - .0001);
-  const i = Math.floor(mg.p), f = mg.p - i, m = clamp((f - .42) / .58), A = mg.S[i], B = mg.S[(i + 1) % MN], at = i + ez(m), near = Math.round(mg.p) % MN;
+  const k = glide('mg', clamp((H - r.top) / (H * .4)), r.top); if (mg.to !== null) mgWalk(dt); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= MN) { mg.p -= MN; if (mg.to !== null) mg.to -= MN; } if (mg.p < 0) { mg.p += MN; if (mg.to !== null) mg.to += MN; } mg.p = Math.min(mg.p, MN - .0001);
+  const i = Math.floor(mg.p), f = mg.p - i, m = clamp((f - .42) / .58), A = mg.S[i], B = mg.S[(i + 1) % MN], at = i + ez(m), near = Math.round(at) % MN;
   /* the playhead stays put and the films slide under it, one after the other, round and round */
   { const gap = r.width * (W < 760 ? .4 : 1 / 5.4), see = W < 760 ? .5 : 2.2; KF.forEach((b, n) => { const d = ((n - at) % MN + MN * 1.5) % MN - MN / 2, v = clamp((see - Math.abs(d)) / .6 + .4); b.style.transform = `translateX(${(d * gap).toFixed(1)}px)`; b.style.opacity = v; b.style.visibility = v < .02 ? 'hidden' : ''; }); } if (near !== mg.on) { mg.on = near; KF.forEach((b, n) => b.classList.toggle('on', n === near)); }
   const live = now - eye.last < 2600;
@@ -569,12 +572,12 @@ const motion = now => {
   }
   flush(2);
 };
-{ let rest = 0, drag = null, moved = 0; const stay = ms => { clearTimeout(rest); rest = setTimeout(() => { mg.to = null; mg.p = Math.round(mg.p) % MN; }, ms); };
-  const goto = n => { mg.to = n; stay(3600); }, step = d => goto(Math.round(mg.to === null ? mg.p - (mg.p % 1 < .6 && d < 0 ? .1 : 0) : mg.to) + d);
+{ let rest = 0, drag = null, moved = 0; const stay = ms => { clearTimeout(rest); rest = setTimeout(() => { if (mg.to !== null && Math.abs(mg.to - mgU()) > .01) return stay(1200); mg.to = null; mg.v = 0; mg.p = Math.round(mg.p) % MN; }, ms); };
+  const goto = n => { mg.to = n; stay(3600); }, step = d => goto(Math.round(mg.to === null ? mgU() : mg.to) + d);
   $('#mgprev').addEventListener('click', () => step(-1)); $('#mgnext').addEventListener('click', () => step(1));
-  [mgs, mgt].forEach(x => { x.addEventListener('pointerdown', e => { if (e.target.closest('.mg-a')) return; drag = { x: e.clientX, p: mg.p }; moved = 0; }); x.addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) < 6 && !moved) return; moved = 1; mg.to = drag.p - d / (mgs.clientWidth * (W < 760 ? .4 : 1 / 5.4)); clearTimeout(rest); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => x.addEventListener(t, () => { if (drag && moved) goto(Math.round(mg.to)); drag = null; })); });
+  [mgs, mgt].forEach(x => { x.addEventListener('pointerdown', e => { if (e.target.closest('.mg-a')) return; drag = { x: e.clientX, p: mgU() }; moved = 0; }); x.addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) < 6 && !moved) return; moved = mg.drag = 1; mg.to = drag.p - d / (mgs.clientWidth * (W < 760 ? .4 : 1 / 5.4)); clearTimeout(rest); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => x.addEventListener(t, () => { mg.drag = 0; if (drag && moved) goto(Math.round(mg.to)); drag = null; })); });
   /* a name on the side comes to the middle; the one in the middle opens its film */
-  KF.forEach((b, i) => { const d = () => ((i - Math.round(mg.p)) % MN + MN * 1.5 - .5) % MN - (MN - 1) / 2; b.addEventListener('focus', () => { if (b.matches(':focus-visible')) goto(Math.round(mg.p) + d()); }); b.addEventListener('click', () => { if (moved) { moved = 0; return; } if (d()) goto(Math.round(mg.p) + d()); else if (i) go('mg-' + b.dataset.k); }); }); }
+  KF.forEach((b, i) => { const d = () => ((i - Math.round(mgU())) % MN + MN * 1.5 - .5) % MN - (MN - 1) / 2; b.addEventListener('focus', () => { if (b.matches(':focus-visible')) goto(Math.round(mgU()) + d()); }); b.addEventListener('click', () => { if (moved) { moved = 0; return; } if (d()) goto(Math.round(mgU()) + d()); else if (i) go('mg-' + b.dataset.k); }); }); }
 
 /* the films */
 $$('.mg').forEach(a => {
