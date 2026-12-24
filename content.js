@@ -41,7 +41,7 @@ window.FILMS = [
     ch: [[0, 'Cold open'], [23, 'El banco regional que nadie tomaba en serio'], [169, 'La Supercuenta que sacudió España'], [283, 'El día de los inocentes que nadie olvidó'], [393, 'La oferta escrita a mano que lo cambió todo'], [519, 'Latinoamérica y la apuesta que nadie más hizo'], [647, 'Las crisis que fortaleció en lugar de destruir'], [775, 'Ana Botín y el banco del siglo XXI'], [889, 'Los números de 2024 a 2025 y el legado'], [1021, 'Final']] },
   { id: 'ia', t: 'Facebook', len: '16:10', acc: '#8b7cff', src: 'media/ia-video-final.mp4', img: 'posters/ai-take-2.jpg', th: 'posters/ai-take-2.jpg',
     big: '0.03%', cap: 'what was left of the co-founder’s 34%',
-    line: 'One dorm room, and the people it left behind. AI-generated scenes, cut against real archive.',
+    line: 'One dorm room, and the people it left behind. Scenes I directed with AI, cut together with real archive.',
     ch: [[0, 'Cold open'], [38, 'El cuarto donde todo empezó'], [154, 'Los gemelos y la idea que alguien más tenía primero'], [274, 'El mejor amigo que nadie recuerda'], [382, 'El verano que lo cambió todo'], [490, 'La dilución que nadie vio venir'], [600, 'La demanda y el silencio que lo dice todo'], [708, 'Los gemelos que no se rindieron'], [820, 'El imperio y los fantasmas que dejó atrás']] }
 ];
 
