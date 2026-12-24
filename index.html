@@ -153,6 +153,12 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
 .loop .hd{max-width:none}.loop .lede{margin-top:5svh;max-width:calc(66% - var(--gut)/2)}.loop h2 s{text-decoration-thickness:.045em;color:#6f7b83}.loop3{margin-top:10svh;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px var(--gut)}.loop3 b{display:block;font-weight:300;font-size:clamp(23px,calc(var(--cw)*.027),40px);letter-spacing:-.04em;margin-bottom:8px}.loop3 p{padding-right:12%}
 .bye{min-height:100svh;margin-top:10svh;padding-bottom:12svh}.bye .stay{font-size:clamp(19px,calc(var(--cw)*.0195),30px);letter-spacing:-.018em}.bye h2{max-width:7em;margin-top:7svh}
 .cta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 36px;margin-top:10svh}.cta a{font-size:calc(var(--cw)*.036);letter-spacing:-.045em;text-underline-offset:.2em;text-decoration-thickness:.05em}.cta button{min-height:44px;padding:0;text-decoration:underline;text-underline-offset:6px}
+.ask{margin-top:7svh}.cta.ask button{text-align:left;font-size:clamp(23px,calc(var(--cw)*.027),40px);font-weight:300;letter-spacing:-.04em;line-height:1.15;text-decoration-thickness:.05em;text-underline-offset:.2em}
+#askP{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}#askP.on{grid-template-rows:1fr}.askin{min-height:0;overflow:hidden}#askP.on.open .askin{overflow:visible}
+#askF{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px var(--gut);padding-top:44px}#askF[hidden]{display:none}#askF .wide{grid-column:1/-1}#askF label span{display:block;color:var(--dim)}
+#askF label :is(input,textarea){display:block;width:100%;margin:0;padding:8px 0 12px;font:inherit;font-size:clamp(18px,calc(var(--cw)*.0195),26px);font-variation-settings:inherit;color:var(--fg);background:none;border:0;border-bottom:1px solid #59646b;border-radius:0;resize:vertical;outline:0;transition:border-color .2s,box-shadow .2s}#askF ::placeholder{color:#7d888e;opacity:1}
+#askF label :is(input,textarea):focus{border-color:var(--fg);box-shadow:0 1px 0 var(--fg)}#askF label :is(input,textarea)[aria-invalid=true]{border-color:#ff8f7d;box-shadow:0 1px 0 #ff8f7d}#askF .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.send{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px}.send p{flex:1 1 260px;color:var(--dim);font-size:16px}.send p{overflow-wrap:anywhere}#askD{overflow-wrap:anywhere}.send p.bad{color:#ffb3a6}.send .btn:disabled{opacity:.6;cursor:default}#askD{padding-top:44px;font-size:clamp(23px,calc(var(--cw)*.027),40px);letter-spacing:-.04em;line-height:1.2;outline:0}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--fg);color:var(--bg);padding:12px 20px;font-weight:500;z-index:90;transition:transform .4s var(--ease)}.toast.on{transform:translate(-50%,0)}
 
 
@@ -173,7 +179,7 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
  .cut{margin-top:16svh}.cut-hd{grid-template-columns:auto auto;margin-bottom:12px}.cut-hd h3{font-size:20px}.sw{gap:14px}.sw button{font-size:15px}.pp{grid-template-columns:minmax(0,1fr)!important;gap:18px!important}.pp .mon{width:100%!important;margin:0!important}.pp .mon .vs{width:58%;margin:0}.pp .log{display:none}.pp .seq .bar{padding:6px 0}.pp .seq .bar .tool{display:none}
  .beats button{padding:12px 0;grid-template-columns:52px minmax(0,1fr)}
  #numero p{font-size:24px}#theatre{padding-top:9svh}.th-pick{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}.th-pick b{font-size:18px}.th-pick code{display:none}.th-now{font-size:16px}#thinfo{margin-top:6svh}.th-big{display:block}.th-cap{display:block;margin-top:20px}.th-info a{display:inline-block}
- .big + .lede{margin:5svh 0 0;max-width:none}.loop .lede{margin-top:20px;max-width:none}.reel{margin-top:14svh}.loop3{grid-template-columns:1fr;gap:28px;margin-top:7svh}.loop3 p{padding:0}.bye h2{font-size:18vw}.cta a{font-size:6.6vw}
+ #askF{grid-template-columns:minmax(0,1fr);gap:28px;padding-top:36px}.send .btn{width:100%}.send p{flex-basis:100%}.big + .lede{margin:5svh 0 0;max-width:none}.loop .lede{margin-top:20px;max-width:none}.reel{margin-top:14svh}.loop3{grid-template-columns:1fr;gap:28px;margin-top:7svh}.loop3 p{padding:0}.bye h2{font-size:18vw}.cta a{font-size:6.6vw}
 }
 @media(max-width:700px){.rframe .rf-d{display:none}.rframe .rf-m{display:block}}
 .flow *{transition-duration:.01ms!important;animation:none!important}
@@ -258,8 +264,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 <section id="fuentes" class="loop" data-s="clock"><h2 class="hd"><s>What worked in January</s><br>isn’t assumed in June</h2><p class="lede">Everything you’ve seen here works today. My real method goes beyond any one piece: I stay on top of trends and of what moves people now, and my editing changes with them.</p><div class="loop3" id="loop"></div></section>
 
-<section id="contact" class="bye" data-s="mail"><p class="stay" id="stay"></p><h2>Shall we make the next one?</h2><div class="cta"><a id="mail" href="mailto:magaa.sitkewich@gmail.com">magaa.sitkewich@gmail.com</a><button id="copyMail">Copy email</button></div></section>
+<section id="contact" class="bye" data-s="mail"><p class="stay" id="stay"></p><h2>Shall we make the next one?</h2><div class="cta"><a id="mail" href="mailto:magaa.sitkewich@gmail.com">magaa.sitkewich@gmail.com</a><button id="copyMail">Copy email</button></div>
+<div class="cta ask"><button id="askB" aria-expanded="false" aria-controls="askP">Want me to contact you?</button></div>
+<div id="askP" inert><div class="askin"><form id="askF" novalidate>
+<label><span>Your name</span><input name="name" autocomplete="name" maxlength="80" required></label>
+<label><span>Email or mobile</span><input name="contact" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="Mobile with country code" aria-describedby="askS" required></label>
+<label class="wide"><span>Your niche, your idea or what you need</span><textarea name="idea" rows="3" maxlength="1500" required></textarea></label>
+<input class="hp" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="wide send"><button class="btn" type="submit">Contact me</button><p id="askS" role="status">I’ll only use this to reply to you. It reaches my inbox through FormSubmit.</p></div>
+</form><p id="askD" tabindex="-1" hidden></p></div></div></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=773"></script>
+<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=775"></script>
 </body></html>

@@ -239,7 +239,7 @@ const TXT = '#main :is(h1,h2,h3,h4,p,dt,dd,li,figcaption,.th-cap,.th-big,.th-inf
 const PLAIN = '.mg-c'; const BOX = '.cut [data-pp],.kit .pic,.th-low,.fdr';
 const units = new Map();
 const collect = () => {
-  $$(TXT).forEach(e => { if (units.has(e) || e.closest('.vs,.pp,.sr,#fpan') || e.classList.contains('sr')) return; units.set(e, { e, k: -1, p: null, q: +e.dataset.q || 0 }); });
+  $$(TXT).forEach(e => { if (units.has(e) || e.closest('.vs,.pp,.sr,#fpan,#askP') || e.classList.contains('sr')) return; units.set(e, { e, k: -1, p: null, q: +e.dataset.q || 0 }); });
   $$(BOX).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, box: 1 }); });
   $$(PLAIN).forEach(e => { if (!units.has(e)) units.set(e, { e, k: -1, p: null, plain: 1 }); });
   units.forEach((u, e) => { if (!e.isConnected) { if (u.gpu) LB.free(u.gpu); if (u.net) TB.free(u.net); units.delete(e); } });
@@ -723,7 +723,7 @@ const TIPS = {
   motion: [[`${tap} the name in the middle to open its film.`], ['Slide across the timeline to scrub it.']],
   carruseles: [['Brands that would never share a client.'], [`${tap} a step under the reel to jump to it.`]],
   fuentes: [['This is why the work doesn’t age.', ['Contact', () => go('contact')]]],
-  contact: [['One tap copies the email.', ['Copy it', () => $('#copyMail').click()]]],
+  contact: [['Rather not write? Ruth can contact you.', ['Leave your details', () => setAsk(true)]], ['One tap copies the email.', ['Copy it', () => $('#copyMail').click()]]],
 };
 const LINES = Object.fromEntries(Object.keys(TIPS).filter(k => k !== 'inicio').map(k => [k, () => TIPS[k][0]]));
 /* it notices what you do */
@@ -774,6 +774,30 @@ addEventListener('keydown', e => {
   const i = SECS.findIndex(s => s.id === cur), to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : -1; if (SECS[to]) { e.preventDefault(); go(SECS[to].id); }
 });
 $('#copyMail').addEventListener('click', () => { copy('magaa.sitkewich@gmail.com'); say('copied', 'Copied. It’s ready to paste.', null, 1); });
+
+/* for those who would rather be written to: three fields, and Ruth takes it from there */
+const askB = $('#askB'), askP = $('#askP'), askF = $('#askF'), askS = $('#askS'), askD = $('#askD'), NOTE = askS.textContent;
+const setAsk = on => {
+  askB.setAttribute('aria-expanded', on); askP.inert = !on; askP.classList.toggle('on', on); askP.classList.remove('open'); if (!on) return;
+  const shown = () => { if (askP.inert || askP.classList.contains('open')) return; askP.classList.add('open'); const over = askP.getBoundingClientRect().bottom - innerHeight + 40; if (over > 0) scrollBy({ top: Math.min(over, askB.getBoundingClientRect().top - 90), behavior: reduce ? 'auto' : 'smooth' }); if (!askF.hidden && matchMedia('(hover:hover)').matches) askF.elements.name.focus({ preventScroll: true }); };
+  askP.addEventListener('transitionend', e => { if (e.target === askP) shown(); }); setTimeout(shown, 2500);
+};
+askB.addEventListener('click', () => setAsk(askP.inert));
+const isMail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), isTel = v => /^[+()\d\s.\/-]+$/.test(v) && v.replace(/\D/g, '').length >= 7;
+const note = (t, bad) => { askS.textContent = t; askS.classList.toggle('bad', !!bad); };
+askF.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid')) { e.target.removeAttribute('aria-invalid'); note(NOTE); } });
+askF.addEventListener('submit', async e => {
+  e.preventDefault(); const F = askF.elements, val = k => F[k].value.trim(), btn = $('.btn', askF); if (btn.disabled) return;
+  const bad = [['name', !val('name'), 'Tell me your name.'], ['contact', !isMail(val('contact')) && !isTel(val('contact')), 'Check your email or mobile, so I can reach you.'], ['idea', !val('idea'), 'Tell me a little about what you need.']].filter(x => x[1]);
+  ['name', 'contact', 'idea'].forEach(k => F[k].removeAttribute('aria-invalid')); if (bad.length) { bad.forEach(b => F[b[0]].setAttribute('aria-invalid', 'true')); note(bad[0][2], 1); return F[bad[0][0]].focus(); }
+  if (F._honey.value) return; btn.disabled = true; btn.textContent = 'Sending'; note('One moment.');
+  const data = { name: val('name'), contact: val('contact'), idea: val('idea'), _subject: 'Portfolio: ' + val('name') + ' wants you to get in touch', _template: 'table' }; if (isMail(data.contact)) data._replyto = data.contact;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15000); let ok = false;
+  try { const r = await fetch('https://formsubmit.co/ajax/magaa.sitkewich@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data), signal: stop.signal }); ok = r.ok && String((await r.json()).success) === 'true'; } catch {}
+  clearTimeout(t); btn.disabled = false; btn.textContent = 'Contact me';
+  if (ok) { askD.textContent = `Thank you, ${data.name}. I’ll contact you at ${data.contact}.`; askF.hidden = true; askD.hidden = false; askD.focus({ preventScroll: true }); return; }
+  note('That didn’t go through. Your text is still here. ', 1); const a = document.createElement('a'); a.href = 'mailto:magaa.sitkewich@gmail.com?subject=' + encodeURIComponent('Please contact me') + '&body=' + encodeURIComponent(`${data.name}\n${data.contact}\n\n${data.idea}`); a.textContent = 'Send it from your email instead.'; askS.append(a);
+});
 
 /* the reels are as tall as what they hold, so they never scroll on their own */
 { const fit = f => { try { const d = f.contentDocument, b = d && d.body; if (!b || !f.offsetWidth || d.readyState !== 'complete') return; const h = Math.ceil(Math.max(...[...b.children].filter(x => !/SCRIPT|STYLE/.test(x.tagName)).map(x => x.getBoundingClientRect().bottom))); if (h > 200 && Math.abs(h - f.offsetHeight) > 1) { f.style.aspectRatio = 'auto'; f.style.height = h + 'px'; } } catch {} }, all = () => $$('.rframe iframe').forEach(fit); $$('.rframe iframe').forEach(f => f.addEventListener('load', () => { fit(f); setTimeout(() => fit(f), 700); })); let z = 0; addEventListener('resize', () => { clearTimeout(z); z = setTimeout(all, 200); }); }
