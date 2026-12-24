@@ -27,7 +27,7 @@ const SKILLS = [
   { k: 'Design', h: 'Design that earns the next swipe', tools: ['ps', 'ai', 'figma', 'canva'], chips: ['Carousels', 'Title design', 'Motion graphics', 'Brand systems'],
     rows: [['Direction', 'Who it is for decides the type, the colour and the grid.'], ['Carousels', 'One idea per slide, and a reason to swipe to the next.'], ['Graphics', 'Maps, charts and diagrams drawn for the story they explain.'], ['Motion', 'Every move has something to say. If it doesn’t, it stays still.']] },
   { k: 'Writing', h: 'Writing that stops the scroll', chips: ['On-screen titles', 'Hook variants', 'Captions', 'Documentary scripts'],
-    rows: [['Hooks', '3 to 5 words, with a subject, a verb and tension.'], ['Titles', 'Proper name + conflict verb + open loop.'], ['Captions', 'A question that invites comments, plus niche hashtags.'], ['Scripts', 'The story arc before the wording.']] },
+    rows: [['Hooks', '3 to 5 words, with a subject, a verb and tension.'], ['Titles', 'Proper name + conflict verb + open loop.'], ['Captions', 'A question people want to answer.'], ['Scripts', 'The story arc before the wording.']] },
   { k: 'AI', h: 'AI, with direction', tools: ['higgs', 'grok', 'claude'], chips: ['Image-to-video', 'Style bible', 'Character consistency'],
     rows: [['Consistency', 'A style bible and a character sheet, so every shot belongs to the same film.'], ['Camera', 'One move per shot, chosen for the story.'], ['Selection', 'Many versions, very few make it. Choosing is editing too.'], ['Pace', 'Research and first tests go faster, so the edit gets more time.']] },
   { k: 'Research', h: 'Facts that hold up', chips: ['Primary sources', 'Timecoded archive log', 'Verification', 'Fair use'],

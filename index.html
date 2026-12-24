@@ -150,7 +150,7 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
 .reel{margin-top:22svh}.reel-hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:26px}.reel-hd button{min-height:44px;padding:0;text-decoration:underline;text-underline-offset:6px;color:#c3cbcf}
 .rframe{position:relative;width:100%}.rframe iframe{display:block;width:100%;border:0;background:transparent}.rframe .rf-m{display:none}
 
-.loop .hd{max-width:none}.loop h2 s{text-decoration-thickness:.045em;color:#6f7b83}.loop3{margin-top:10svh;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px var(--gut)}.loop3 b{display:block;font-weight:300;font-size:clamp(23px,calc(var(--cw)*.027),40px);letter-spacing:-.04em;margin-bottom:8px}.loop3 p{padding-right:12%}
+.loop .hd{max-width:none}.loop .lede{margin-top:5svh;max-width:calc(66% - var(--gut)/2)}.loop h2 s{text-decoration-thickness:.045em;color:#6f7b83}.loop3{margin-top:10svh;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px var(--gut)}.loop3 b{display:block;font-weight:300;font-size:clamp(23px,calc(var(--cw)*.027),40px);letter-spacing:-.04em;margin-bottom:8px}.loop3 p{padding-right:12%}
 .bye{min-height:100svh;margin-top:10svh;padding-bottom:12svh}.bye .stay{font-size:clamp(19px,calc(var(--cw)*.0195),30px);letter-spacing:-.018em}.bye h2{max-width:7em;margin-top:7svh}
 .cta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 36px;margin-top:10svh}.cta a{font-size:calc(var(--cw)*.036);letter-spacing:-.045em;text-underline-offset:.2em;text-decoration-thickness:.05em}.cta button{min-height:44px;padding:0;text-decoration:underline;text-underline-offset:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--fg);color:var(--bg);padding:12px 20px;font-weight:500;z-index:90;transition:transform .4s var(--ease)}.toast.on{transform:translate(-50%,0)}
@@ -173,7 +173,7 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
  .cut{margin-top:16svh}.cut-hd{grid-template-columns:auto auto;margin-bottom:12px}.cut-hd h3{font-size:20px}.sw{gap:14px}.sw button{font-size:15px}.pp{grid-template-columns:minmax(0,1fr)!important;gap:18px!important}.pp .mon{width:100%!important;margin:0!important}.pp .mon .vs{width:58%;margin:0}.pp .log{display:none}.pp .seq .bar{padding:6px 0}.pp .seq .bar .tool{display:none}
  .beats button{padding:12px 0;grid-template-columns:52px minmax(0,1fr)}
  #numero p{font-size:24px}#theatre{padding-top:9svh}.th-pick{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}.th-pick b{font-size:18px}.th-pick code{display:none}.th-now{font-size:16px}#thinfo{margin-top:6svh}.th-big{display:block}.th-cap{display:block;margin-top:20px}.th-info a{display:inline-block}
- .big + .lede{margin:5svh 0 0;max-width:none}.reel{margin-top:14svh}.loop3{grid-template-columns:1fr;gap:28px;margin-top:7svh}.loop3 p{padding:0}.bye h2{font-size:18vw}.cta a{font-size:6.6vw}
+ .big + .lede{margin:5svh 0 0;max-width:none}.loop .lede{margin-top:20px;max-width:none}.reel{margin-top:14svh}.loop3{grid-template-columns:1fr;gap:28px;margin-top:7svh}.loop3 p{padding:0}.bye h2{font-size:18vw}.cta a{font-size:6.6vw}
 }
 @media(max-width:700px){.rframe .rf-d{display:none}.rframe .rf-m{display:block}}
 .flow *{transition-duration:.01ms!important;animation:none!important}
@@ -256,10 +256,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <div class="reel" data-bk="17,17,17"><div class="reel-hd"><h3>Groundline</h3><button data-reel>Replay reel</button></div><div class="rframe" data-f data-tint="ground"><iframe scrolling="no" class="rf-d" data-src="reels/groundline.html?v=3#embed" title="Groundline carousel process reel" style="aspect-ratio:16/10"></iframe><iframe scrolling="no" class="rf-m" data-src="reels/groundline-mobile.html?v=3#embed" title="Groundline carousel process reel, vertical" style="aspect-ratio:9/15"></iframe></div></div>
 </section>
 
-<section id="fuentes" class="loop" data-s="clock"><h2 class="hd"><s>What worked in January</s><br>isn’t assumed in June</h2><div class="loop3" id="loop"></div></section>
+<section id="fuentes" class="loop" data-s="clock"><h2 class="hd"><s>What worked in January</s><br>isn’t assumed in June</h2><p class="lede">Everything you’ve seen here works today. My real method goes beyond any one piece: I stay on top of trends and of what moves people now, and my editing changes with them.</p><div class="loop3" id="loop"></div></section>
 
 <section id="contact" class="bye" data-s="mail"><p class="stay" id="stay"></p><h2>Shall we make the next one?</h2><div class="cta"><a id="mail" href="mailto:magaa.sitkewich@gmail.com">magaa.sitkewich@gmail.com</a><button id="copyMail">Copy email</button></div></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=767"></script>
+<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=769"></script>
 </body></html>
