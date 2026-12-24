@@ -30,8 +30,8 @@ const SKILLS = [
     rows: [['Hooks', '3 to 5 words, with a subject, a verb and tension.'], ['Titles', 'Proper name + conflict verb + open loop.'], ['Captions', 'A question people want to answer.'], ['Scripts', 'The story arc before the wording.']] },
   { k: 'AI', h: 'AI, with direction', tools: ['higgs', 'grok', 'claude'], chips: ['Image-to-video', 'Style bible', 'Character consistency'],
     rows: [['Consistency', 'A style bible and a character sheet, so every shot belongs to the same film.'], ['Camera', 'One move per shot, chosen for the story.'], ['Selection', 'Many versions, very few make it. Choosing is editing too.'], ['Pace', 'Research and first tests go faster, so the edit gets more time.']] },
-  { k: 'Research', h: 'Facts that hold up', chips: ['Primary sources', 'Timecoded archive log', 'Verification', 'Fair use'],
-    rows: [['Sources', 'Interviews, documents and period archive before summaries.'], ['Archive', 'Every real moment logged with source and timecode.'], ['Verification', 'Two sources per fact or quote.'], ['Rights', 'Transformative use of the material.']] },
+  { k: 'Research', h: 'The real thing, from the real moment', chips: ['Real footage', 'Period archive', 'Date checks'],
+    rows: [['Finding it', 'I look for real footage, photos and documents from the moment the story is about.'], ['Checking it', 'Before it goes in, I make sure it truly belongs to that moment.'], ['Placing it', 'Each piece appears when the story gets there, so people feel they’re in it.']] },
   { k: 'Strategy', h: 'A plan for each audience', chips: ['Clip selection', 'Packaging', 'Platform formats', 'Carousels'],
     rows: [['Selection', 'Seven criteria before editing a single second.'], ['Niches', 'News, books, entertainment and psychology: each with its own tone.'], ['Formats', 'Shorts, Reels, TikTok, YouTube long-form and carousels.'], ['Learning', 'A living playbook per niche, rewritten every quarter.']] }
 ];
