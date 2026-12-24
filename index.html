@@ -201,6 +201,8 @@ main{overflow-x:clip}section{position:relative;padding:var(--rise) var(--pad) 0}
 .view{touch-action:pan-y!important}.view,.view *{-webkit-user-select:none;user-select:none}.view .lanes{transition:none}.phd{left:0!important;will-change:transform}
 
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media(min-width:1000px){.files:has(li:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}.files:has(li:nth-child(5)) p{padding-right:0}}
+@media(max-width:760px){.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}.apps li{min-width:0;gap:11px;font-size:16px;line-height:1.2}.apps :is(img,.ico){flex:none}}
 </style></head><body class="show">
 <div id="fwrap" aria-hidden="true"><canvas id="field"></canvas></div>
 <header id="top"><a href="#inicio" aria-label="Ruth, back to the start">Ruth</a><button id="menuBtn">Menu</button></header>
@@ -212,7 +214,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <section id="inicio" data-s="ruth"><h1>I edit <a href="#clips">podcasts</a>, <a href="#cronicas">documentaries</a> and <a href="#carruseles">social videos</a>. I design <a href="#motion">motion graphics</a> and <a href="#mg-erp3d">launch videos</a>.</h1><p class="r">Long or short, filmed or animated, I find the story and give people a reason to stay.</p></section>
 
 <section id="quien-soy" data-s="comb"><div id="face" role="img" aria-label="Portrait of Ruth, drawn with the needles of the interface"></div>
-  <div class="me"><p class="one">Every cut has a reason.</p><h2>A creative mind with a full set of tools</h2><p class="lede">I’m a video editor who also writes, designs and animates, so your idea stays whole from raw footage to final frame. AI works alongside me. It speeds up the research and the first tests, and that time goes back into story, rhythm and detail.</p></div></section>
+  <div class="me"><p class="one">Every choice has a purpose.</p><h2>A creative mind with a full set of tools</h2><p class="lede">I’m a video editor who also writes, designs and animates, so your idea stays whole from the first draft to the final frame. AI works alongside me. It speeds up the research and the first tests, and that time goes back into story, rhythm and detail.</p></div></section>
 
 <section id="habilidades" data-s="skill"><h2 class="hd">Many tools, one point of view</h2><div id="skst"></div></section>
 
@@ -275,5 +277,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </form><p id="askD" tabindex="-1" hidden></p></div></div></section>
 </main>
 <div class="toast" id="toast" role="status"></div>
-<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=776"></script>
+<script src="face.js?v=9"></script><script src="data.js?v=4"></script><script src="content.js?v=22"></script><script src="edit.js?v=2"></script><script src="editor.js?v=24"></script><script src="motion/films.js?v=8"></script><script src="app.js?v=780"></script>
 </body></html>
