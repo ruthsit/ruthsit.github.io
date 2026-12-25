@@ -35,8 +35,7 @@ const SKILLS = [
   { k: 'Strategy', h: 'A plan for each audience', chips: ['Clip selection', 'Packaging', 'Platform formats', 'Carousels'],
     rows: [['Selection', 'Seven criteria before editing a single second.'], ['Niches', 'News, books, entertainment and psychology: each with its own tone.'], ['Formats', 'Shorts, Reels, TikTok, YouTube long-form and carousels.'], ['Learning', 'A living playbook per niche, rewritten every quarter.']] }
 ];
-const FBACK = '<svg class="fdr-b" viewBox="0 0 200 160" aria-hidden="true"><defs><linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfdae1" stop-opacity=".3"/><stop offset=".35" stop-color="#aebac3" stop-opacity=".14"/><stop offset="1" stop-color="#aebac3" stop-opacity=".08"/></linearGradient><linearGradient id="fr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".4" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient></defs><path fill="url(#fb)" stroke="url(#fr)" stroke-width="1.4" d="M0 24V20Q0 6 14 6H60Q67 6 72 10.500L80 17.500Q84.500 21 91 21H186Q200 21 200 35V144.500A19 15.500 0 0 1 181 160H19A19 15.500 0 0 1 0 144.500Z"/></svg>';
-$('#skst').innerHTML = SKILLS.map((s, i) => `<button class="fold" aria-expanded="false" aria-controls="fpan"><span class="fdr" aria-hidden="true">${FBACK}<i class="fdr-p"></i><i class="fdr-p"></i><i class="fdr-p"></i><i class="fdr-f"></i></span><span class="ft">${esc(s.k)}</span><span class="fc">${s.rows.length + (s.tools ? s.tools.length : 0)} items</span></button>`).join('') + '<div id="fpan" role="region" aria-label="Inside the folder" inert><div class="fin"></div></div>';
+$('#skst').innerHTML = SKILLS.map((s, i) => `<button class="fold" aria-expanded="false" aria-controls="fpan"><span class="fdr" aria-hidden="true"><canvas></canvas></span><span class="ft">${esc(s.k)}</span><span class="fc">${s.rows.length + (s.tools ? s.tools.length : 0)} items</span></button>`).join('') + '<div id="fpan" role="region" aria-label="Inside the folder" inert><div class="fin"></div></div>';
 const BEFORE = { sport: 'You don’t need to skate to feel this one.', news: 'Watch the first three seconds. That’s where people leave.', books: 'Now slow down. This one needs silence.', ent: 'You already have an opinion about this one. Good.' };
 const ACC = { sport: '#5fd0c5', news: '#ff5a4d', books: '#e6dcc4', ent: '#ff8fbd' };
 $('#cases').innerHTML = CASES.map(c => `
@@ -143,7 +142,7 @@ $$('[data-auto]').forEach(b => { const wrap = b; new IntersectionObserver(es => 
 /* a clip starts to load before it is reached, so it is ready when its turn comes */
 { const io = new IntersectionObserver(es => es.forEach(e => { const v = e.isIntersecting && $('video', e.target); if (v && v.preload !== 'auto') { v.preload = 'auto'; } }), { rootMargin: '300% 0px' }); if (!matchMedia('(hover:none)').matches) $$('.pair .vs,.psy .vs').forEach(x => io.observe(x)); }
 /* and a silent clip in full view never stays stopped, unless it was stopped on purpose */
-setInterval(() => { if (document.hidden || [...vids].some(o => !o.paused && !o.muted)) return; $$('.vs.auto').forEach(b => { const v = $('video', b); if (b.seen$ && v && v.paused && !v.held) start(v); }); }, 700);
+setInterval(() => { if (document.hidden || [...vids].some(o => !o.paused && !o.muted)) return; $$('.vs[data-auto]').forEach(b => { const v = $('video', b); if (!b.seen$ || !v) return; if (!b.dataset.seen) return b.autoStart && b.autoStart(); if (!b.classList.contains('auto')) return; if (v.paused) { b.last$ = -1; if (!v.held) start(v); return; } /* running but not moving, with its picture already here: a small push */ if (v.currentTime === b.last$ && v.readyState > 2) { if (++b.still$ > 2) { b.still$ = 0; v.pause(); v.currentTime += .01; start(v); } } else b.still$ = 0; b.last$ = v.currentTime; }); }, 700);
 const offIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const v = $('video', e.target); if (v && !v.paused) v.pause(); } })); [...$$('.pair .vs,.psy .vs'), $('#thv')].forEach(x => offIO.observe(x));
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ez = x => (x = clamp(x), x * x * (3 - 2 * x)), VH = () => innerHeight;
@@ -720,22 +719,45 @@ const ICONS$ = Object.values(APPS).map(a => (a[1].match(/src="([^"]+)"/) || [])[
 const unpack = () => { if (show.on || performance.now() - moved$ < 300) return setTimeout(unpack, 500); Promise.all(ICONS$.map(i => i.decode().catch(() => {}))).then(() => { const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true'); d.inert = true; d.style.cssText = `position:fixed;left:0;top:0;width:${skst.clientWidth}px;height:100vh;overflow:hidden;opacity:.004;pointer-events:none;z-index:0`; $('#main').append(d); let n = 0; const next = () => { if (n >= SKILLS.length) return d.remove(); d.innerHTML = inside(SKILLS[n++]); setTimeout(next, 60); }; next(); }); };
 setTimeout(unpack, 1500);
 const setFold = i => {
-  const tops = reduce ? null : folds.map(f => f.offsetTop), was = openF; openF = i === openF ? -1 : i; folds.forEach((f, n) => { f.classList.toggle('open', n === openF); f.setAttribute('aria-expanded', n === openF); });
+  const tops = reduce ? null : folds.map(f => f.offsetTop), was = openF; openF = i === openF ? -1 : i; folds.forEach((f, n) => { f.classList.toggle('open', n === openF); f.setAttribute('aria-expanded', n === openF); }); if (!gl) still$();
   if (openF < 0) { fpan.classList.remove('on'); fpan.inert = true; return; }
-  const s = SKILLS[openF], at = fpan.previousElementSibling; fpan.inert = false; $('.fin', fpan).innerHTML = inside(s);
+  panes[openF].t = performance.now(); const s = SKILLS[openF], at = fpan.previousElementSibling; fpan.inert = false; $('.fin', fpan).innerHTML = inside(s);
   seat(); if (was < 0 || at !== fpan.previousElementSibling) { fpan.classList.remove('on'); void fpan.offsetHeight; } fpan.classList.add('on'); if (reduce) return; folds.forEach((f, n) => { const d = tops[n] - f.offsetTop; if (d) f.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); }); pour();
   setTimeout(() => { if (openF < 0) return; const b = fpan.getBoundingClientRect(), t = folds[openF].getBoundingClientRect().top, over = b.bottom - innerHeight + 40; if (over > 0) scrollBy({ top: Math.min(over, t - 90), behavior: 'smooth' }); }, 480);
 };
 folds.forEach((f, i) => f.addEventListener('click', () => setFold(i)));
-/* one light for all of them: each edge shines on the side that faces the pointer, and the folder under it leans a little */
-const panes = folds.map(f => ({ d: $('.fdr', f), x: .1, y: 0, a: 0, rx: 0, ry: 0, was: '' })), lamp = { x: 0, y: 0, on: 0 };
-if (!coarse) { addEventListener('pointermove', e => { lamp.x = e.clientX; lamp.y = e.clientY; lamp.on = 1; }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => { lamp.on = 0; }); }
-const shine = now => {
-  if (reduce || (LITE && now - moved$ < 200)) return; const s = box(skst); if (s.top > H || s.bottom < 0) return; const hand = coarse && tilt$.on, X = hand ? eye.x : lamp.x, Y = hand ? eye.y : lamp.y; if (coarse && !hand) return; const k = 1 - Math.exp(-fdt * 9);
-  panes.forEach(g => { if (units.get(g.d)?.k < 1) return; const b = g.d.parentElement.getBoundingClientRect(), h = g.d.offsetHeight, u = (X - b.left) / b.width, v = (Y - b.top) / h, inside = !hand && lamp.on && u > 0 && u < 1 && v > 0 && v < 1.35, d = Math.hypot(Math.max(0, -u, u - 1) * b.width, Math.max(0, -v, v - 1) * h), a = hand ? .8 : lamp.on ? clamp(1 - d / (b.width * 1.5)) : 0;
-    g.x += (clamp(u, -.3, 1.3) - g.x) * k; g.y += (clamp(v, -.3, 1.3) - g.y) * k; g.a += (a - g.a) * k; g.ry += ((inside ? (u - .5) * 15 : 0) - g.ry) * k; g.rx += ((inside ? (.5 - Math.min(v, 1)) * 11 : 0) - g.rx) * k;
-    const key = `${(g.x * 100).toFixed(1)}%|${(g.y * 100).toFixed(1)}%|${g.a.toFixed(2)}|${g.rx.toFixed(2)}|${g.ry.toFixed(2)}`; if (key === g.was) return; g.was = key; const [x, y, o, rx, ry] = key.split('|'), st = g.d.style; st.setProperty('--gx', x); st.setProperty('--gy', y); st.setProperty('--ga', o); st.transform = `perspective(800px) rotateX(${rx}deg) rotateY(${ry}deg)`; });
+/* each folder is one flat drawing: the depth is worked out here, point by point, so the browser never has layers in space to put together */
+const curve = (P, n = 7) => { const o = []; let x = 0, y = 0; P.forEach(q => { if (q.length === 2) o.push([x, y] = q); else { const [a, b, c, d] = q; for (let i = 1; i <= n; i++) { const t = i / n, k = 1 - t; o.push([k * k * x + 2 * k * t * a + t * t * c, k * k * y + 2 * k * t * b + t * t * d]); } x = c; y = d; } }); return o; };
+const slab = (x, y, w, h, a, b) => curve([[x, y + b], [x, y, x + a, y], [x + w - a, y], [x + w, y, x + w, y + b], [x + w, y + h - b], [x + w, y + h, x + w - a, y + h], [x + a, y + h], [x, y + h, x, y + h - b]]);
+const FB$ = curve([[0, 24], [0, 20], [0, 6, 14, 6], [60, 6], [67, 6, 72, 10.5], [80, 17.5], [84.5, 21, 91, 21], [186, 21], [200, 21, 200, 35], [200, 144.5], [200, 160, 181, 160], [19, 160], [0, 160, 0, 144.5]]), LID = slab(0, 0, 200, 122.4, 17, 14);
+/* the three sheets: where they are, how far they come out under the pointer and when open, how they turn, their light */
+const SHEET = [{ x: 20, y: 19.2, w: 148, h: 128, a: [-9, -22], t: [-1.5, -4], c: ['170,180,187,.6', '150,160,168,.1', '150,160,168,0'], s: [0, .4, .8] }, { x: 14, y: 24.8, w: 168, h: 122.4, a: [-5, -14], t: [1, 3], c: ['205,213,218,.75', '170,180,187,.12', '170,180,187,0'], s: [0, .4, .8] }, { x: 10, y: 30.4, w: 180, h: 116.8, a: [0, -6], t: [0, 0], c: ['246,249,250,.95', '214,222,227,.3', '190,200,207,.06'], s: [0, .26, 1] }];
+SHEET.forEach(s => { s.p = slab(-s.w / 2, -s.h / 2, s.w, s.h, 8, 8); });
+const drawFolder = g => {
+  const c = g.c, k = g.w / 200, q = Math.min(devicePixelRatio || 1, 2), PX = 28, PT = 30, w = Math.round((200 + PX * 2) * k * q), h = Math.round((160 + PT + 14) * k * q), G = g.g; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } G.setTransform(k * q, 0, 0, k * q, PX * k * q, PT * k * q); G.clearRect(-PX, -PT, 200 + PX * 2, 160 + PT + 14);
+  const rx = g.rx * PI / 180, ry = g.ry * PI / 180, cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), lean = ([x, y]) => { x -= 100; y -= 80; const z1 = -x * sy, Y = y * cx - z1 * sx, z = y * sx + z1 * cx, s = 980 / (980 - z); return [100 + x * cy * s, 80 + Y * s]; };
+  const path = (P, f) => { G.beginPath(); P.forEach((p, i) => { const [x, y] = lean(f ? f(p) : p); i ? G.lineTo(x, y) : G.moveTo(x, y); }); G.closePath(); }, grad = (a, b, S) => { const [x0, y0] = lean(a), [x1, y1] = lean(b), o = G.createLinearGradient(x0, y0, x1, y1); S.forEach(([t, v]) => o.addColorStop(t, v)); return o; };
+  path(FB$); G.fillStyle = grad([100, 6], [100, 160], [[0, 'rgba(207,218,225,.3)'], [.35, 'rgba(174,186,195,.14)'], [1, 'rgba(174,186,195,.08)']]); G.fill(); G.lineWidth = 1.4; G.strokeStyle = grad([0, 6], [200, 160], [[0, 'rgba(255,255,255,.75)'], [.4, 'rgba(255,255,255,.16)'], [1, 'rgba(255,255,255,.3)']]); G.stroke();
+  const mix = (a, i) => a[0] * g.h * (1 - g.o) + a[1] * g.o;
+  SHEET.forEach(s => { const X = s.x + s.w / 2, Y = s.y + s.h / 2 + mix(s.a) / 100 * s.h, t = mix(s.t) * PI / 180, C = Math.cos(t), N = Math.sin(t), f = ([x, y]) => [X + x * C - y * N, Y + x * N + y * C]; path(s.p, f); G.fillStyle = grad(f([0, -s.h / 2]), f([0, s.h / 2]), s.s.map((v, i) => [v, `rgba(${s.c[i]})`])); G.fill(); });
+  const a = (24 * g.h * (1 - g.o) + 52 * g.o) * PI / 180, ca = Math.cos(a), sa = Math.sin(a), f = ([x, y]) => { const t = 122.4 - y, s = 860 / (860 - t * sa); return [100 + (x - 100) * s, 80 + (160 - t * ca - 80) * s]; }, L = lean(f([g.x * 200, g.y * 160 - 37.6])), glow = (R, S) => { const o = G.createRadialGradient(L[0], L[1], 0, L[0], L[1], R); S.forEach(([t, v]) => o.addColorStop(t, `rgba(255,255,255,${(v * g.a).toFixed(3)})`)); return o; };
+  path(LID, f); G.fillStyle = grad(f([100, 0]), f([100, 122.4]), [[0, '#a9b2b7'], [.09, '#7b858b'], [.22, '#596268'], [.42, '#3f474c'], [.66, '#2f363a'], [.84, '#2c3337'], [1, '#3a4145']]); G.fill(); if (g.a > .01) { G.fillStyle = glow(108, [[0, .17], [1, 0]]); G.fill(); }
+  G.lineWidth = 1.7; G.strokeStyle = grad(f([0, 0]), f([200, 122.4]), [[0, '#f4f6f7'], [.28, '#8d969b'], [.55, '#50585d'], [.8, '#7d868b'], [1, '#c3cacd']]); G.stroke(); if (g.a > .01) { G.strokeStyle = glow(80, [[0, 1], [.35, .6], [1, 0]]); G.stroke(); }
 };
+const lamp = { x: 0, y: 0, on: 0 }, panes = folds.map(f => { const c = $('canvas', f); return { f, d: $('.fdr', f), c, g: c.getContext('2d'), x: .1, y: 0, a: 0, rx: 0, ry: 0, h: 0, o: 0, over: 0, w: 0, t: -9e9, was: '' }; });
+panes.forEach(g => { g.f.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') g.over = 1; }); g.f.addEventListener('pointerleave', () => { g.over = 0; }); });
+if (!coarse) { addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; lamp.x = e.clientX; lamp.y = e.clientY; lamp.on = 1; }, { passive: true }); document.documentElement.addEventListener('pointerleave', () => { lamp.on = 0; }); }
+/* one light for all of them: each edge shines on the side that faces the pointer, and the folder under it leans a little */
+const paintFolder = g => { const key = [g.x, g.y, g.a, g.h, g.o].map(v => v.toFixed(3)) + g.rx.toFixed(2) + '|' + g.ry.toFixed(2) + '|' + g.w; if (key !== g.was) { g.was = key; drawFolder(g); } };
+const shine = now => {
+  const s = box(skst); if (s.top > H || s.bottom < 0) return; const hand = coarse && tilt$.on, X = hand ? eye.x : lamp.x, Y = hand ? eye.y : lamp.y, k = 1 - Math.exp(-fdt * 9), k2 = 1 - Math.exp(-fdt * 8), to = (v, t, q) => Math.abs(t - v) < .002 ? t : v + (t - v) * q;
+  panes.forEach((g, i) => { const b = LITE ? box(g.f) : g.f.getBoundingClientRect(), open = i === openF ? 1 : 0; g.w = g.d.offsetWidth; const h = g.w * .8, u = (X - b.left) / b.width, v = (Y - b.top) / h, inside = g.over && lamp.on; let a = 0, tx = u, ty = v;
+    if (coarse) { const t = (now - g.t) / 1000; if (t < 1) { a = Math.sin(t * PI); g.x = -.3 + 1.6 * t; g.y = .25; g.a = a; tx = g.x; ty = g.y; } else if (hand) a = .8; }
+    else if (lamp.on) a = clamp(1 - Math.hypot(Math.max(0, -u, u - 1) * b.width, Math.max(0, -v, v - 1) * h) / (b.width * 1.5));
+    g.x = to(g.x, clamp(tx, -.3, 1.3), k); g.y = to(g.y, clamp(ty, -.3, 1.3), k); g.a = to(g.a, a, k); g.ry = to(g.ry, inside ? (clamp(u) - .5) * 15 : 0, k); g.rx = to(g.rx, inside ? (.5 - clamp(v)) * 11 : 0, k); g.h = to(g.h, inside || g.f.matches(':focus-visible') ? 1 : 0, k2); g.o = to(g.o, open, k2); paintFolder(g); });
+};
+/* where nothing moves by itself, they are drawn at once */
+const still$ = () => panes.forEach((g, i) => { g.w = g.d.offsetWidth; if (!g.w) return; if (!gl) { g.o = i === openF ? 1 : 0; g.h = 0; } paintFolder(g); }); still$(); addEventListener('resize', still$);
 /* the tools can be picked up and thrown. They push each other out of the way, and always find their way home */
 const toys = { L: [], raf: 0, last: 0 };
 const toyStep = now => {
@@ -756,10 +778,7 @@ fpan.addEventListener('pointerdown', e => {
     up = q => { if (q.pointerId !== e.pointerId) return; o.held = 0; o.free = performance.now(); if (q.timeStamp - lt > 90) o.vx = o.vy = 0; const v = Math.hypot(o.vx, o.vy), c = v > 1500 ? 1500 / v : 1; o.vx *= c; o.vy *= c; t.classList.remove('up'); ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => t.removeEventListener(n, i ? up : mv)); wake(); };
   t.addEventListener('pointermove', mv); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
 });
-/* the videos have depth: the frame turns slightly towards the pointer */
-if (!coarse && !reduce) $$('.pair .vs,.psy .vs,.mg-f').forEach(el => { const m = el.matches('.mg-f') ? 2.6 : 5; el.classList.add('deep');
-  el.addEventListener('pointermove', e => { if (el.style.getPropertyValue('--op') !== '1' || document.fullscreenElement) return; const b = el.getBoundingClientRect(), x = clamp((e.clientX - b.left) / b.width) - .5, y = clamp((e.clientY - b.top) / b.height) - .5; el.style.transform = `perspective(1300px) rotateX(${(-y * m).toFixed(2)}deg) rotateY(${(x * m).toFixed(2)}deg)`; });
-  el.addEventListener('pointerleave', () => { el.style.transform = ''; }); });
+
 
 addEventListener('pointermove', e => { eye.tx = e.clientX; eye.ty = e.clientY; eye.last = performance.now(); }, { passive: true });
 addEventListener('pointerdown', e => { eye.tx = e.clientX; eye.ty = e.clientY; eye.last = performance.now(); }, { passive: true });
