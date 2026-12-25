@@ -340,6 +340,7 @@ const stock = () => { if (!gl) return; { RB.free(RG); const o = []; for (let y =
   const nN = NAME.length / 2; if (!nN || !fc.length) return; MIDX = midx(); const f = new Float32Array(fc.length / 6 * 8); for (let i = 0, o = 0; i < fc.length; i += 6, o += 8) { const s = Math.floor(fc[i + 5] * nN) * 2; f.set([fc[i], fc[i + 1], fc[i + 2], fc[i + 3], fc[i + 4], fc[i + 5], NAME[s], NAME[s + 1]], o); } FG = FB.load(f);
   ED = new Float32Array(EYE.n.length * 8); EYE.n.forEach((e, i) => { const s = Math.floor(e.b * nN) * 2; ED.set([(e.x) / FACE.c - .5, (e.y) / FACE.r - .5, 0, 0, e.b, e.a, NAME[s], NAME[s + 1]], i * 8); }); EYE.was = ''; peer(0, 0, 0); EG = FB.load(ED); };
 const opening = () => {
+  /* whoever scrolls past the opening has skipped it: it ends there, and the menu and the guide come in */ if (show.on && sy > H * .9) showOff();
   if (sy > H * 1.1) return; if (show.on) return universe(); const go = clamp(sy / (H * .5));
   OB.draw(OG, { G: [og = chase(og, go, 14), tilt$.lean, S * .115 + .5, 0] });
 };
