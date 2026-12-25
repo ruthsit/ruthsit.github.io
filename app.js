@@ -50,7 +50,7 @@ $('#loop').innerHTML = window.LOOP.map(l => `<div><b>${esc(l.k)}</b><p>${esc(l.t
 
 /* ---------- video slots ---------- */
 const vids = new Set();
-const pauseOthers = v => vids.forEach(o => { if (o !== v && !o.paused && !(v.muted && o.muted && o.closest(".pair") && v.closest(".pair"))) o.pause(); });
+const pauseOthers = v => vids.forEach(o => { if (o !== v && !o.paused && !(v.muted && o.muted)) o.pause(); });
 const start = v => { if (v.held) v.due = 1; else v.play().catch(() => {}); };
 const shown = (v, f) => v.addEventListener('playing', () => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => requestAnimationFrame(f)) : v.addEventListener('timeupdate', f, { once: true }), { once: true });
 const slot = el => {
@@ -139,7 +139,11 @@ $$('[data-reel]').forEach(b => b.addEventListener('click', () => { const f = [..
 addEventListener('message', e => { if (e.data && e.data.type === 'morrow-reel-height') $$('.rframe iframe').forEach(f => { if (f.contentWindow === e.source && e.data.h > 50) { f.style.height = e.data.h + 'px'; f.style.aspectRatio = 'auto'; } }); });
 
 CASES.filter(c => c.cut !== undefined).forEach(c => { const sec = $('#' + c.id); showClip(sec, c, c.cut); ppIO.observe($('[data-pp]', sec)); });
-$$('[data-auto]').forEach(b => { const wrap = b; new IntersectionObserver(es => { const v = $('video', wrap); if (!v) return; if (es[0].isIntersecting) { if (![...vids].some(o => !o.paused && !o.muted)) { if (wrap.classList.contains('auto')) start(v); else wrap.autoStart(); } } else { v.due = 0; if (wrap.classList.contains('auto')) v.pause(); } }, { threshold: .6 }).observe(wrap); });
+$$('[data-auto]').forEach(b => { const wrap = b; new IntersectionObserver(es => { const v = $('video', wrap); if (!v) return; wrap.seen$ = es[es.length - 1].isIntersecting; if (wrap.seen$) { if (![...vids].some(o => !o.paused && !o.muted)) { if (wrap.classList.contains('auto')) start(v); else wrap.autoStart(); } } else { v.due = 0; if (wrap.classList.contains('auto')) v.pause(); } }, { threshold: .6 }).observe(wrap); });
+/* a clip starts to load before it is reached, so it is ready when its turn comes */
+{ const io = new IntersectionObserver(es => es.forEach(e => { const v = e.isIntersecting && $('video', e.target); if (v && v.preload !== 'auto') { v.preload = 'auto'; } }), { rootMargin: '150% 0px' }); if (!matchMedia('(hover:none)').matches) $$('.pair .vs,.psy .vs').forEach(x => io.observe(x)); }
+/* and a silent clip in full view never stays stopped, unless it was stopped on purpose */
+setInterval(() => { if (document.hidden || [...vids].some(o => !o.paused && !o.muted)) return; $$('.vs.auto').forEach(b => { const v = $('video', b); if (b.seen$ && v && v.paused && !v.held) start(v); }); }, 700);
 const offIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) { const v = $('video', e.target); if (v && !v.paused) v.pause(); } })); [...$$('.pair .vs,.psy .vs'), $('#thv')].forEach(x => offIO.observe(x));
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ez = x => (x = clamp(x), x * x * (3 - 2 * x)), VH = () => innerHeight;
@@ -150,7 +154,7 @@ $('#rail').innerHTML = NAV.map(n => `<a href="#${n[0]}" aria-label="${n[1]}"><sp
 $('#nav').innerHTML = NAV.filter(n => !CASEID.includes(n[0])).map(n => `<a href="#${n[0]}" data-peek="${n[3] || ''}"><b>${n[1]}</b><span>${n[2]}</span></a>`).join('');
 
 /* ================= needles: every element enters as standing needles that shrink into dots and fuse into solid white ================= */
-const cv = $('#field'), gl = reduce ? null : cv.getContext('webgl2', { alpha: true, antialias: !LITE, premultipliedAlpha: true });
+const cv = $('#field'), gl = reduce ? null : cv.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true });
 let W = 0, H = 0, S = 18, cur = 'inicio', burst = 0, T = 0, sy = 0;
 const eye = { x: 0, y: 0, tx: 0, ty: 0, last: -9e9 }, SM = () => innerWidth < 900;
 /* a touch: a ring that travels through every needle on screen. Held down, it gathers them; let go, they spring away */
@@ -294,8 +298,8 @@ const LB = brush([4], ['O', 'K', 'C'], `float z=a0.w,g=ez(K.x*1.5-z*.5),a=a0.z>.
 let budget = 0;
 const letters = () => {
   const calm = performance.now() - moved$ > 140; const clk = performance.now(); budget = LITE ? 3 : 9; const hq = held();
-  units.forEach(u => {
-    const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (LITE && calm && !u.p && !u.plain && budget > 0 && b.top < H * 14 && performance.now() - clk < 3) { budget--; u.p = shape(u); } return; }
+  units.forEach(u => { if (!LITE && budget > 0 && performance.now() - clk > 6) budget = 0;
+    if (!u.e.isConnected) return; const b = box(u.e); if (!b.width || b.bottom < -80) return; if (b.top > H * 1.5) { /* what comes next gets ready while the page rests */ if (calm && (LITE || !show.on) && !u.p && !u.plain && budget > 0 && b.top < H * (LITE ? 14 : 40) && performance.now() - clk < 3) { budget--; u.p = shape(u); } return; }
     const k = u.q ? Math.min(arrive(u.e, b), clamp((hq - u.q) / .09 + (u.q < .1 ? 1 : 0))) : arrive(u.e, b), F = u.p && u.p.from, melt = life(k).fuse, solid = F ? ez((k - .86) / .14) : u.box ? (melt > 0 ? 1 : 0) : u.net ? ez((melt - .5) / .45) : ez((melt - .08) / .8);
     if (u.box) web(u, melt, b);
     if (Math.abs(k - u.k) > .0004 || (k === 1 && u.k !== 1)) { u.k = k; const op = k >= 1 ? '' : String(Math.round(solid * 50) / 50); if (op !== u.op) { u.op = op; u.e.style.opacity = op; if (LITE) u.e.style.willChange = op === '' || op === '0' ? '' : 'opacity'; } }
@@ -586,7 +590,7 @@ const mgWalk = dt => { const u = mgU(), d = mg.to - u, a = Math.abs(d), top = mg
 /* pull back, go, overshoot, settle */
 const back = t => { t = clamp(t); return t < .16 ? -.035 * Math.sin(t / .16 * PI) : 1 + 2.1 * Math.pow((t - .16) / .84 - 1, 3) + 1.1 * Math.pow((t - .16) / .84 - 1, 2); };
 const motion = now => {
-  const r = box(mgs), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
+  const r = box(mgs), dt = Math.min(.05, (now - mg.last) / 1000); mg.last = now; if (!LITE && !mg.S && r.width && !show.on && now - moved$ > 400) mgBuild(r.width, r.height); if (!r.width || r.bottom < -20 || r.top > H + 20) return; if (!mg.S || Math.abs(mg.w - r.width) > 2 || Math.abs(mg.h - r.height) > 2) mgBuild(r.width, r.height);
   const k = glide('mg', clamp((H - r.top) / (H * .4)), r.top); if (mg.to !== null) mgWalk(dt); else if (k >= 1) mg.p += dt / 2.3; if (mg.p >= MN) { mg.p -= MN; if (mg.to !== null) mg.to -= MN; } if (mg.p < 0) { mg.p += MN; if (mg.to !== null) mg.to += MN; } mg.p = Math.min(mg.p, MN - .0001);
   const i = Math.floor(mg.p), f = mg.p - i, m = clamp((f - .42) / .58), A = mg.S[i], B = mg.S[(i + 1) % MN], at = i + ez(m), near = Math.round(at) % MN;
   /* the playhead stays put and the films slide under it, one after the other, round and round */
@@ -613,7 +617,7 @@ $$('.mg').forEach(a => {
   const el = $('motion-piece', a), pb = $('.mg-p', a), rg = $('input', a), tm = $('.mg-t', a), fr = $('.mg-f', a); let hold = false;
   /* a soft neon light behind the frame, in the one colour that rules its border */
   { const gl$ = document.createElement('span'); gl$.className = 'mg-g'; gl$.setAttribute('aria-hidden', 'true'); fr.prepend(gl$); let was = '';
-    setInterval(() => { if (document.hidden || (LITE && performance.now() - moved$ < 200)) return; const b = box(fr); if (b.bottom < -80 || b.top > innerHeight + 80) return; const c = el.glow; if (c && c !== was) { was = c; gl$.style.setProperty('--c', c); } }, LITE ? 420 : 200); } const f2 = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    setInterval(() => { if (document.hidden || (LITE && performance.now() - moved$ < 200)) return; const b = box(fr); if (b.bottom < -80 || b.top > innerHeight + 80) return; const c = el.glow; if (c && (!was || [1, 3, 5].reduce((n, i) => n + Math.abs(parseInt(c.slice(i, i + 2), 16) - parseInt(was.slice(i, i + 2), 16)), 0) > 30)) { was = c; gl$.style.setProperty('--c', c); } }, LITE ? 420 : 200); } const f2 = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const face = () => { const on = el.active; if (pb.dataset.on === String(on)) return; pb.dataset.on = on; pb.innerHTML = on ? ICON.pause : ICON.play; pb.setAttribute('aria-label', on ? 'Pause' : 'Play'); }; const flip = () => { el.active ? el.pause() : el.play(); face(); };
   pb.addEventListener('click', flip); fr.addEventListener('click', flip); $('.mg-r', a).addEventListener('click', () => { el.currentTime = 0; el.play(); face(); });
   $('.mg-x', a).addEventListener('click', () => document.fullscreenElement ? document.exitFullscreen() : fr.requestFullscreen?.()); if (!document.fullscreenEnabled) $('.mg-x', a).hidden = true;
@@ -678,7 +682,7 @@ float a=clamp(.5-d*K.z,0.,1.);vec3 l=mix(texture(I,t).rgb,C.rgb,C.a);o=vec4(l*a,
 let loading = 0;
 const stage = () => { if (loading || reduce || document.hidden) return; let win = null, near = 1e9;
   for (const [el, o] of wv) { if (o.bad || (o.tx && !o.old) || (o.u > 0 && life(o.u).fuse > 0) || el.dataset.tint) continue; const r = box(el); if (!r.width) continue; const d = r.top > H ? r.top - H : r.bottom < 0 ? -r.bottom : 0; if (d > near) continue; const m = $('motion-piece', el), v = m ? m.v : $('video', el), still = m ? (m.live ? null : m.img) : $('.cov', el); if (!v || (still ? !(still.complete && still.naturalWidth) : !(v.readyState > 1 && v.paused))) continue; near = d; win = { o, r, v, still }; }
-  if (!win) return; { const { o, r, v, still } = win;
+  if (!win || (near > H * .6 && performance.now() - moved$ < 160)) return; { const { o, r, v, still } = win;
   const q = Math.min(devicePixelRatio || 1, 1.6), w = Math.round(r.width * q), h = Math.round(r.height * q); const keep = b => { if (o.u > 0 && life(o.u).fuse > 0) return; if (o.tx) gl.deleteTexture(o.tx); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); [['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE'], ['MAG_FILTER', 'LINEAR'], ['MIN_FILTER', 'LINEAR']].forEach(([a, c]) => gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${a}`], gl[c])); o.tx = t; o.old = 0; };
   /* a film already seen hands over the frame it stopped at; a still is prepared aside. Neither can keep the rest waiting */
   if (!still) { try { keep(v); } catch { o.bad = 1; } return; }
@@ -710,11 +714,16 @@ const gather = () => { if (LITE && performance.now() - moved$ < 200) return; ep+
 const skst = $('#skst'), fpan = $('#fpan'), folds = $$('.fold', skst); let openF = -1;
 const seat = () => { if (openF < 0) return; const n = getComputedStyle(skst).gridTemplateColumns.split(' ').length; const last = folds[Math.min(folds.length, (Math.floor(openF / n) + 1) * n) - 1]; if (last.nextElementSibling !== fpan) last.after(fpan); };
 const pour = () => { const s = $('.fdr', folds[openF]).getBoundingClientRect(), x = s.left + s.width / 2, y = s.top + s.height * .45; $$('[data-it]', fpan).forEach((e, i) => { const b = e.getBoundingClientRect(); e.animate([{ transform: `translate(${x - b.left - b.width / 2}px,${y - b.top - b.height / 2}px) scale(.12)`, opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], { duration: e.closest('.apps') ? 760 : 620, delay: 90 + i * (e.closest('.apps') ? 85 : 60), easing: e.closest('.apps') ? 'cubic-bezier(.25,1.35,.4,1)' : 'cubic-bezier(.2,.85,.25,1)', fill: 'backwards' }); }); };
+const inside = s => `<div class="fhd"><h4 data-it>${esc(s.h)}</h4><p class="use" data-it>${s.chips.map(esc).join(', ')}</p></div>${s.tools ? `<ul class="apps" aria-label="Tools">${s.tools.map(k => `<li data-it>${APPS[k][1]}<span>${APPS[k][0]}</span></li>`).join('')}</ul>` : ''}<ul class="files">${s.rows.map(r => `<li data-it><i class="doc" aria-hidden="true"></i><b>${esc(r[0])}</b><p>${esc(r[1])}</p></li>`).join('')}</ul>`;
+/* the first time a folder opens, its letters and icons have already been drawn once, out of sight */
+const ICONS$ = Object.values(APPS).map(a => (a[1].match(/src="([^"]+)"/) || [])[1]).filter(Boolean).map(u => { const i = new Image(); i.src = u; return i; });
+const unpack = () => { if (show.on || performance.now() - moved$ < 300) return setTimeout(unpack, 500); Promise.all(ICONS$.map(i => i.decode().catch(() => {}))).then(() => { const d = document.createElement('div'); d.setAttribute('aria-hidden', 'true'); d.inert = true; d.style.cssText = `position:fixed;left:0;top:0;width:${skst.clientWidth}px;height:100vh;overflow:hidden;opacity:.004;pointer-events:none;z-index:0`; $('#main').append(d); let n = 0; const next = () => { if (n >= SKILLS.length) return d.remove(); d.innerHTML = inside(SKILLS[n++]); setTimeout(next, 60); }; next(); }); };
+setTimeout(unpack, 1500);
 const setFold = i => {
-  const was = openF; openF = i === openF ? -1 : i; folds.forEach((f, n) => { f.classList.toggle('open', n === openF); f.setAttribute('aria-expanded', n === openF); });
+  const tops = reduce ? null : folds.map(f => f.offsetTop), was = openF; openF = i === openF ? -1 : i; folds.forEach((f, n) => { f.classList.toggle('open', n === openF); f.setAttribute('aria-expanded', n === openF); });
   if (openF < 0) { fpan.classList.remove('on'); fpan.inert = true; return; }
-  const s = SKILLS[openF], at = fpan.previousElementSibling; fpan.inert = false; $('.fin', fpan).innerHTML = `<div class="fhd"><h4 data-it>${esc(s.h)}</h4><p class="use" data-it>${s.chips.map(esc).join(', ')}</p></div>${s.tools ? `<ul class="apps" aria-label="Tools">${s.tools.map(k => `<li data-it>${APPS[k][1]}<span>${APPS[k][0]}</span></li>`).join('')}</ul>` : ''}<ul class="files">${s.rows.map(r => `<li data-it><i class="doc" aria-hidden="true"></i><b>${esc(r[0])}</b><p>${esc(r[1])}</p></li>`).join('')}</ul>`;
-  seat(); if (was < 0 || at !== fpan.previousElementSibling) { fpan.classList.remove('on'); void fpan.offsetHeight; } fpan.classList.add('on'); if (reduce) return; pour();
+  const s = SKILLS[openF], at = fpan.previousElementSibling; fpan.inert = false; $('.fin', fpan).innerHTML = inside(s);
+  seat(); if (was < 0 || at !== fpan.previousElementSibling) { fpan.classList.remove('on'); void fpan.offsetHeight; } fpan.classList.add('on'); if (reduce) return; folds.forEach((f, n) => { const d = tops[n] - f.offsetTop; if (d) f.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); }); pour();
   setTimeout(() => { if (openF < 0) return; const b = fpan.getBoundingClientRect(), t = folds[openF].getBoundingClientRect().top, over = b.bottom - innerHeight + 40; if (over > 0) scrollBy({ top: Math.min(over, t - 90), behavior: 'smooth' }); }, 480);
 };
 folds.forEach((f, i) => f.addEventListener('click', () => setFold(i)));
